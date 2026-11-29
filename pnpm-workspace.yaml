@@ -49,21 +49,12 @@ overrides:
   # invitation for the two sides to drift apart again the next time either releases.
   hono: '4.13.13'
 
-  # One copy of every kit package.
-  #
-  # The kit versions in lockstep, but a publish does not reach the registry
-  # atomically: mid-window, `@rexezuge/http@1.8.0` can carry a dependency on
-  # `@rexezuge/errors@1.7.2` while this repo asks for 1.8.0 directly, and pnpm
-  # installs both. Two copies of a package that identifies its types with
-  # `instanceof` is a silent correctness bug — a `DatabaseError` thrown inside the
-  # kit stops being a `ServiceError` at this repo's boundary, so every `catch`
-  # that narrows on the taxonomy falls through to a masked 500, and the failure
-  # names no package.
-  '@rexezuge/d1': '1.8.0'
-  '@rexezuge/errors': '1.8.0'
-  '@rexezuge/http': '1.8.0'
-  '@rexezuge/identity': '1.8.0'
-  '@rexezuge/runtime': '1.8.0'
-  '@rexezuge/shared': '1.8.0'
-  '@rexezuge/tooling': '1.8.0'
-  '@rexezuge/web': '1.8.0'
+catalog:
+  '@rexezuge/d1': 1.9.4
+  '@rexezuge/errors': 1.9.4
+  '@rexezuge/http': 1.9.4
+  '@rexezuge/identity': 1.9.4
+  '@rexezuge/runtime': 1.9.4
+  '@rexezuge/shared': 1.9.4
+  '@rexezuge/tooling': 1.9.4
+  '@rexezuge/web': 1.9.4

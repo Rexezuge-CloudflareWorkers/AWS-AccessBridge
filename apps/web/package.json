@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@rexezuge/web": "1.9.2",
+    "@rexezuge/web": "catalog:",
     "@aws-access-bridge/shared": "workspace:*",
     "lucide-react": "^1.70.0",
     "i18next": "^27.2.2",
