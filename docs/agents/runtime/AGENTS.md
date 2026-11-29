@@ -46,7 +46,7 @@ The workflow holds no logic: every step runs a `scripts/backup/*.ts` entrypoint 
 
 ## Auth vars (JWT config optional with Worker-level Access)
 
-`POLICY_AUD`, `TEAM_DOMAIN` — Cloudflare Access JWT verification (`AccessAuthService`). Set both for self-hosted Access applications and cross-account (Cloudflare for SaaS) setups — explicit vars always win. When both are unset, requests authenticate via the platform-verified Worker-level Access identity (`ctx.access.getIdentity()`, threaded through `MiddlewareHandlers.authenticateUserIdentity`); enable one-click Access on the worker for same-account deploys that omit the vars.
+`POLICY_AUD`, `TEAM_DOMAIN` — Cloudflare Access JWT verification (`AccessAuthService`). Set both for self-hosted Access applications and cross-account (Cloudflare for SaaS) setups — explicit vars always win. When both are unset, requests authenticate via the platform-verified Worker-level Access identity (`ctx.access.getIdentity()`, threaded through `MiddlewareHandlers.authenticateUserIdentity`); enable one-click Access on the worker for same-account deploys that omit the vars. Token and identity checks are delegated to `@rexezuge/http` (`authenticateAccess`, `identityFromBinding`): an identity with `email_verified === false` or a malformed email is rejected on both paths, and the returned address is lowercased.
 
 ## Local-only (no default, not in `ConfigurationDefaults.ts`)
 

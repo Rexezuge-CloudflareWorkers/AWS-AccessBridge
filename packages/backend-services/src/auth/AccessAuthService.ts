@@ -1,5 +1,5 @@
-import { jwtVerify, createRemoteJWKSet } from 'jose';
-import type { createRemoteJWKSet as CreateRemoteJWKSet } from 'jose';
+import { authenticateAccess, identityFromBinding } from '@rexezuge/http';
+import type { AccessIdentity } from '@rexezuge/http';
 import { ConfigurationManager } from '@aws-access-bridge/backend-runtime/config';
 import { InternalServerError, UnauthorizedError } from '@rexezuge/errors';
 import { DEMO_USER_EMAIL } from '@aws-access-bridge/shared/constants';
@@ -16,34 +16,8 @@ type AccessAuthEnv = ServiceEnv;
 // trusted). See https://developers.cloudflare.com/workers/configuration/cloudflare-access/
 interface AccessIdentityContext {
   access?: {
-    getIdentity: () => Promise<{ email?: string | null } | null>;
+    getIdentity: () => Promise<AccessIdentity | null | undefined>;
   };
-}
-
-/**
- * One remote JWKS per team domain, cached process-wide. A fresh
- * `createRemoteJWKSet` per request re-fetches the certs endpoint on every
- * token verification — a needless dependency on the team domain's latency on
- * the hot auth path.
- */
-const jwksCache: Map<string, ReturnType<typeof CreateRemoteJWKSet>> = new Map();
-
-function remoteJwksFor(teamDomain: string): ReturnType<typeof CreateRemoteJWKSet> {
-  const url: string = `${teamDomain}/cdn-cgi/access/certs`;
-  let jwks = jwksCache.get(url);
-  if (!jwks) {
-    jwks = createRemoteJWKSet(new URL(url));
-    jwksCache.set(url, jwks);
-  }
-  return jwks;
-}
-
-/**
- * Test-only: drop the memoized JWKS fetchers so a test re-pointing at a
- * different certs endpoint does not inherit another test's cache.
- */
-function resetJwksCacheForTests(): void {
-  jwksCache.clear();
 }
 
 class AccessAuthService {
@@ -75,9 +49,13 @@ class AccessAuthService {
     // No explicit JWT config: fall back to the platform-verified identity
     // (Worker-level Access). Required for same-account deploys that rely on
     // one-click Access instead of `POLICY_AUD`/`TEAM_DOMAIN` vars.
-    const identity = await accessCtx?.access?.getIdentity?.().catch(() => null);
-    const email = identity?.email;
-    return email || AccessAuthService.verifyAccessJwt(request, teamDomain, policyAud);
+    // The kit reads it: a rejected read is "no identity", and an identity whose
+    // email is unverified (`email_verified === false`) or malformed is refused
+    // rather than trusted — the binding used to be taken at its word.
+    const email: string | null = await identityFromBinding(
+      accessCtx?.access ? { getIdentity: async () => (await accessCtx.access?.getIdentity()) ?? undefined } : undefined,
+    );
+    return email ?? AccessAuthService.verifyAccessJwt(request, teamDomain, policyAud);
   }
 
   public static async verifyAccessJwt(request: Request, teamDomain?: string, policyAud?: string): Promise<string> {
@@ -103,27 +81,25 @@ class AccessAuthService {
       throw new UnauthorizedError('Multiple JWT audiences are not supported. Configure a single POLICY_AUD value.');
     }
 
+    // Signature, issuer, audience and the email claim are the kit's
+    // (`@rexezuge/http`): it refuses a token whose `email_verified` is `false`
+    // and an `email` claim that is not a well-formed address, both of which this
+    // verifier used to accept. It caches one JWKS fetcher per team domain.
+    // Bypasses are off here — demo and dev are decided above, with this repo's
+    // production guard — and no binding is passed, so a failure stays a failure.
     try {
-      const JWKS = remoteJwksFor(normalizedTeamDomain);
-      const { payload } = await jwtVerify(token, JWKS, {
-        issuer: normalizedTeamDomain,
-        audience: normalizedPolicyAud,
+      return await authenticateAccess(request, undefined, {
+        bypassAllowed: false,
+        teamDomain: normalizedTeamDomain,
+        policyAud: normalizedPolicyAud,
       });
-
-      const email = payload.email as string;
-      if (!email) {
-        throw new UnauthorizedError('No email found in JWT token.');
-      }
-      return email;
     } catch (error) {
-      // The jose error text can name the expected issuer/audience or leak
-      // internals of the cert fetch — log it, but answer with a generic
-      // message so the client learns nothing about the verifier's config.
-      if (error instanceof UnauthorizedError) throw error;
+      // The kit answers every rejection with one generic sentence; keep this
+      // repo's message so the client learns nothing about the verifier's config.
       log.warn('JWT verification failed:', { error: error instanceof Error ? error.message : error });
       throw new UnauthorizedError('JWT verification failed.');
     }
   }
 }
-export { AccessAuthService, resetJwksCacheForTests };
+export { AccessAuthService };
 export type { AccessAuthEnv, AccessIdentityContext };
