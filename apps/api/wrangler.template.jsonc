@@ -115,9 +115,12 @@
       "secret_name": "aws-access-bridge-credential-cache-encryption-key",
     },
     {
+      // `rexezuge init-secrets` only generates '*-encryption-key' and
+      // '*-signing-secret' names; a '-hmac-secret' name fails CD before
+      // Cloudflare is contacted. The binding stays INTERNAL_REQUEST_HMAC_SECRET.
       "binding": "INTERNAL_REQUEST_HMAC_SECRET",
       "store_id": "00000000000000000000000000000000",
-      "secret_name": "aws-access-bridge-internal-request-hmac-secret",
+      "secret_name": "aws-access-bridge-internal-request-signing-secret",
     },
   ],
   "vars": {
