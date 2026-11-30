@@ -42,11 +42,15 @@ overrides:
   hono: '4.13.13'
 
 catalog:
-  '@rexezuge/d1': 1.9.4
-  '@rexezuge/errors': 1.9.4
-  '@rexezuge/http': 1.9.4
-  '@rexezuge/identity': 1.9.4
-  '@rexezuge/runtime': 1.9.4
-  '@rexezuge/shared': 1.9.4
-  '@rexezuge/tooling': 1.9.4
-  '@rexezuge/web': 1.9.4
+  '@rexezuge/cli': 1.18.1
+  '@rexezuge/contracts': 1.18.1
+  '@rexezuge/d1': 1.18.1
+  '@rexezuge/errors': 1.18.1
+  '@rexezuge/http': 1.18.1
+  '@rexezuge/i18n': 1.18.1
+  '@rexezuge/identity': 1.18.1
+  '@rexezuge/runtime': 1.18.1
+  '@rexezuge/shared': 1.18.1
+  '@rexezuge/testing': 1.18.1
+  '@rexezuge/tooling': 1.18.1
+  '@rexezuge/web': 1.18.1

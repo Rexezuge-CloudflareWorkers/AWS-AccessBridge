@@ -12,13 +12,14 @@
     "@aws-access-bridge/backend-services": "workspace:*",
     "@aws-access-bridge/background": "workspace:*",
     "@aws-access-bridge/shared": "workspace:*",
+    "@rexezuge/contracts": "catalog:",
     "@rexezuge/errors": "catalog:",
     "@rexezuge/http": "catalog:",
     "@rexezuge/runtime": "catalog:",
     "@rexezuge/shared": "catalog:",
     "chanfana": "^3.4.2",
     "hono": "4.13.16",
-    "zod": "^4.6.7"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
