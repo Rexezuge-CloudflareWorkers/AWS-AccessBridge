@@ -1,4 +1,4 @@
-export { BaseDAO, EncryptedDAO } from './BaseDAO';
+export { BaseDAO } from './BaseDAO';
 export { DEFAULT_BATCH_SIZE } from './BatchSize';
 export { AssumableRolesDAO } from './AssumableRolesDAO';
 export type { AssumableRoleOwner } from './AssumableRolesDAO';
@@ -6,7 +6,6 @@ export { mapRowsToAssumableMap } from './AssumableRolesMapper';
 export type { AssumableRoleRow } from './AssumableRolesMapper';
 export { buildListRolesQuery, buildSearchRolesQuery, hiddenFilterClause, ownerClause } from './AssumableRolesQueries';
 export { AwsAccountsDAO, ORPHANED_BY_ASSUMABLE_ROLES } from './AwsAccountsDAO';
-export { BackgroundTaskRunDAO } from './BackgroundTaskRunDAO';
 export { CredentialCacheConfigDAO } from './CredentialCacheConfigDAO';
 export { CredentialsCacheDAO } from './CredentialsCacheDAO';
 export { CredentialsDAO } from './CredentialsDAO';

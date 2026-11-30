@@ -1,6 +1,6 @@
 import { DatabaseError } from '@rexezuge/errors';
 import type { CredentialCache } from '@aws-access-bridge/shared/model/CredentialCache';
-import { decryptDataTolerant, encryptData } from '../crypto/aes-gcm';
+import { decryptSecret, encryptSecret } from '@rexezuge/d1';
 import { TimestampUtil } from '@rexezuge/shared';
 import { KV_MINIMUM_TIVE_TO_LIVE_SECONDS, KV_NAMESPACE_CREDENTIAL_CACHE } from '@aws-access-bridge/backend-data/constants/kv';
 import { IKeyValueDAO } from './IKeyValueDAO';
@@ -28,6 +28,23 @@ class CredentialsCacheDAO extends IKeyValueDAO {
    * written before the change. Entries expire on their own; this is the
    * explicit half.
    */
+  /**
+   * Decrypt one optional field, or `undefined` when it is absent or no key authenticates. AES-GCM's tag check is the only
+   * integrity signal, so tampering, rotation and garbled entries all land here; the cache recovers by re-fetching. Never
+   * use this for durable data, where a failure must be loud.
+   */
+  private async openTolerant(ciphertext: string | undefined, iv: string | undefined, keys: readonly string[]): Promise<string | undefined> {
+    if (!ciphertext || !iv) return undefined;
+    for (const key of keys) {
+      try {
+        return await decryptSecret({ ciphertext, iv }, key);
+      } catch {
+        // Try the next key in the chain.
+      }
+    }
+    return undefined;
+  }
+
   public async invalidate(principalArn: string): Promise<void> {
     await this.delete(principalArn);
   }
@@ -46,9 +63,9 @@ class CredentialsCacheDAO extends IKeyValueDAO {
     // AES-GCM nonce-reuse flaw. Entries written before that fix have only
     // `salt`, so fall back to it.
     const [accessKeyId, secretAccessKey, sessionToken] = await Promise.all([
-      decryptDataTolerant(cached.encryptedAccessKeyId, cached.salt, this.encryptionKeys),
-      decryptDataTolerant(cached.encryptedSecretAccessKey, cached.saltSecretAccessKey ?? cached.salt, this.encryptionKeys),
-      decryptDataTolerant(cached.encryptedSessionToken, cached.saltSessionToken ?? cached.salt, this.encryptionKeys),
+      this.openTolerant(cached.encryptedAccessKeyId, cached.salt, this.encryptionKeys),
+      this.openTolerant(cached.encryptedSecretAccessKey, cached.saltSecretAccessKey ?? cached.salt, this.encryptionKeys),
+      this.openTolerant(cached.encryptedSessionToken, cached.saltSessionToken ?? cached.salt, this.encryptionKeys),
     ]);
 
     // A key pair is mandatory; a session token is not (longer-lived or
@@ -75,14 +92,14 @@ class CredentialsCacheDAO extends IKeyValueDAO {
       throw new DatabaseError('No encryption key is configured for the credential cache.');
     }
     const key = this.encryptionKeys[0];
-    const encryptedAccessKeyId = await encryptData(credential.accessKeyId, key);
-    const encryptedSecretAccessKey = await encryptData(credential.secretAccessKey, key);
-    const encryptedSessionToken = await encryptData(credential.sessionToken, key);
+    const encryptedAccessKeyId = await encryptSecret(credential.accessKeyId, key);
+    const encryptedSecretAccessKey = await encryptSecret(credential.secretAccessKey, key);
+    const encryptedSessionToken = await encryptSecret(credential.sessionToken, key);
 
     const data: CachedCredentialData = {
-      encryptedAccessKeyId: encryptedAccessKeyId.encrypted,
-      encryptedSecretAccessKey: encryptedSecretAccessKey.encrypted,
-      encryptedSessionToken: encryptedSessionToken.encrypted,
+      encryptedAccessKeyId: encryptedAccessKeyId.ciphertext,
+      encryptedSecretAccessKey: encryptedSecretAccessKey.ciphertext,
+      encryptedSessionToken: encryptedSessionToken.ciphertext,
       salt: encryptedAccessKeyId.iv,
       saltSecretAccessKey: encryptedSecretAccessKey.iv,
       saltSessionToken: encryptedSessionToken.iv,

@@ -1,7 +1,6 @@
 import { Pagination } from '@aws-access-bridge/backend-runtime/constants/Pagination';
 import {
   AwsAccountsDAO,
-  BackgroundTaskRunDAO,
   CostDataDAO,
   DataCollectionConfigDAO,
   ResourceInventoryDAO,
@@ -9,7 +8,8 @@ import {
   SpendAlertDAO,
   TeamAccountsDAO,
 } from '@aws-access-bridge/backend-data/dao';
-import type { D1Queryable } from '@rexezuge/d1';
+import { BackgroundTaskRunDAO } from '@rexezuge/d1';
+import type { BackgroundTaskRunStatus, D1Queryable } from '@rexezuge/d1';
 import type { BackgroundTaskRun } from '@aws-access-bridge/shared/model';
 import type { ServiceEnv } from '../composition/ServiceEnv';
 
@@ -96,7 +96,13 @@ class MaintenanceService {
     // Clamped in the service as well as at the route, because `Pagination` lives
     // in `backend-runtime` (Layer 1) and the DAO is in `backend-data` (Layer 2),
     // which must not import upward. The service is the layer that may.
-    return dao.listRuns({ taskType: options.taskType, status: options.status, limit: Pagination.limit(options?.limit) });
+    // `status` arrives as free text from the query string; a value outside the kit's union matches no row, as before.
+    const page = await dao.listRuns({
+      taskType: options.taskType,
+      status: options.status as BackgroundTaskRunStatus | undefined,
+      limit: Pagination.limit(options?.limit),
+    });
+    return page.runs;
   }
 }
 export { MaintenanceService };

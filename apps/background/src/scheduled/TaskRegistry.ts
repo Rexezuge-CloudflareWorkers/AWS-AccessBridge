@@ -1,35 +1,29 @@
+import { TaskRegistry } from '@rexezuge/runtime';
 import { AuditLogCleanupTask } from './AuditLogCleanupTask';
 import { BackgroundTaskRunPruningTask } from './BackgroundTaskRunPruningTask';
 import { CostDataCollectionTask } from './CostDataCollectionTask';
 import { CredentialCacheRefreshTask } from './CredentialCacheRefreshTask';
 import { ResourceInventoryCollectionTask } from './ResourceInventoryCollectionTask';
-import type { CronTask, IEnv } from './CronTask';
 
-type CronPhase = 1 | 2;
-
-interface TaskDefinition {
-  phase: CronPhase;
-  make: () => CronTask<IEnv>;
-  // The two collection sweeps are the long-running tasks: they walk regions
-  // and principals and are the ones most likely to be wedged by a hung
-  // network call inside the DO request. `CronTasksWorker` routes exactly those
-  // to the durable `CollectionWorkflow` when the binding is present.
-  collection?: boolean;
+interface RegistryEnv {
+  ACCESS_BRIDGE_DB: D1Database;
 }
 
-// Composite registry for cron phases. Adding a task no longer requires
-// editing CronTasksWorker — append a definition here instead.
-const CRON_TASK_DEFINITIONS: readonly TaskDefinition[] = [
-  { phase: 1, make: () => new CredentialCacheRefreshTask() },
-  { phase: 2, make: () => new AuditLogCleanupTask() },
-  { phase: 2, make: () => new BackgroundTaskRunPruningTask() },
-  { phase: 2, collection: true, make: () => new CostDataCollectionTask() },
-  { phase: 2, collection: true, make: () => new ResourceInventoryCollectionTask() },
-];
-
-function tasksForPhase(phase: CronPhase, options: { collections?: boolean } = {}): CronTask<IEnv>[] {
-  return CRON_TASK_DEFINITIONS.filter((d) => d.phase === phase && (options.collections !== false || !d.collection)).map((d) => d.make());
+/**
+ * The cron registry. Phase 1 refreshes the credential cache; phase 2 prunes and, unless the collection Workflow owns
+ * it, collects. Phases run in order; the tasks of one phase run in parallel and settle independently (kit contract).
+ *
+ * @param collections `false` when the `COLLECTION_WORKFLOW` binding runs the collection tasks instead.
+ */
+function createTaskRegistry(env: RegistryEnv, options: { collections?: boolean } = {}): TaskRegistry {
+  const registry = new TaskRegistry()
+    .register(1, new CredentialCacheRefreshTask())
+    .register(2, new AuditLogCleanupTask(env.ACCESS_BRIDGE_DB))
+    .register(2, new BackgroundTaskRunPruningTask(env.ACCESS_BRIDGE_DB));
+  if (options.collections !== false) {
+    registry.register(2, new CostDataCollectionTask()).register(2, new ResourceInventoryCollectionTask());
+  }
+  return registry;
 }
 
-export { CRON_TASK_DEFINITIONS, tasksForPhase };
-export type { CronPhase, TaskDefinition };
+export { createTaskRegistry };

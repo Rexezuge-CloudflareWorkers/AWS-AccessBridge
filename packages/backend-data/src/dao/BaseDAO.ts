@@ -1,4 +1,3 @@
-import { DatabaseError } from '@rexezuge/errors';
 import { assertSqlIdentifier, BaseDAO as SdkBaseDAO } from '@rexezuge/d1';
 import type { D1Result, TrackedStatement, WriteResult } from '@rexezuge/d1';
 import { UNMETERED_SUBREQUESTS } from '@rexezuge/shared';
@@ -59,30 +58,4 @@ abstract class BaseDAO extends SdkBaseDAO {
   }
 }
 
-abstract class EncryptedDAO extends BaseDAO {
-  /**
-   * @param encryptionKeys The keys to try, in preference order. `keys[0]` is the
-   *   surface's own key and the only one used to encrypt; the rest are legacy
-   *   fallbacks for rows written before the per-feature key split. See
-   *   `backend-services/composition/encryptionKeys`.
-   */
-  constructor(
-    database: D1Queryable,
-    protected readonly encryptionKeys: readonly string[],
-    meter: SubrequestMeter = UNMETERED_SUBREQUESTS,
-  ) {
-    super(database, meter);
-  }
-
-  /**
-  The key new ciphertext is written under.
-  */
-  protected get encryptionKey(): string {
-    if (this.encryptionKeys.length === 0) {
-      throw new DatabaseError('No encryption key is configured for this DAO.');
-    }
-    return this.encryptionKeys[0];
-  }
-}
-
-export { BaseDAO, EncryptedDAO };
+export { BaseDAO };

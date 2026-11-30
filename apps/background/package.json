@@ -18,6 +18,7 @@
     "@aws-access-bridge/backend-runtime": "workspace:*",
     "@aws-access-bridge/backend-services": "workspace:*",
     "@aws-access-bridge/shared": "workspace:*",
+    "@rexezuge/d1": "catalog:",
     "@rexezuge/errors": "catalog:",
     "@rexezuge/runtime": "catalog:",
     "@rexezuge/shared": "catalog:"

@@ -101,7 +101,7 @@ class AuditLogDAO extends BaseDAO {
     return { logs, total };
   }
 
-  public async deleteOlderThanBatch(cutoffTimestamp: number, batchSize: number): Promise<number> {
+  public async deleteOlderThan(cutoffTimestamp: number, batchSize: number): Promise<number> {
     // The returned count matters: `AbstractPruningTask` reads it to decide whether
     // to loop, so a write that resolved as 0 rows made retention log "pruned 0"
     // and exit as a success while the table grew unbounded. `run` raises on

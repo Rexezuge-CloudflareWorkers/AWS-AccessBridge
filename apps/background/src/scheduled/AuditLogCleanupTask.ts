@@ -1,20 +1,33 @@
 import { AuditLogDAO } from '@aws-access-bridge/backend-data/dao/AuditLogDAO';
 import { ConfigurationManager } from '@aws-access-bridge/backend-runtime/config';
-import { AbstractPruningTask } from './AbstractPruningTask';
+import { AbstractPruningTask } from '@rexezuge/runtime';
+import type { PruningTarget, TaskRunRecorder } from '@rexezuge/runtime';
 import type { IEnv } from './CronTask';
+import { pruningRunRecorder } from './pruning';
 
 class AuditLogCleanupTask extends AbstractPruningTask<AuditLogCleanupTaskEnv> {
+  constructor(private readonly database: D1Database) {
+    super();
+  }
+
   protected override getTaskType(): string {
     return 'audit-log-cleanup';
   }
 
-  protected getRetentionDays(env: AuditLogCleanupTaskEnv): number {
+  protected override createRunRecorder(): TaskRunRecorder {
+    return pruningRunRecorder(this.database);
+  }
+
+  protected retentionDays(env: AuditLogCleanupTaskEnv): number {
     return ConfigurationManager.audit.getRetentionDays(env);
   }
 
-  protected async pruneBatch(db: D1Database, cutoffTimestamp: number, batchSize: number): Promise<number> {
-    const auditLogDAO: AuditLogDAO = new AuditLogDAO(db);
-    return auditLogDAO.deleteOlderThanBatch(cutoffTimestamp, batchSize);
+  protected override batchSize(env: AuditLogCleanupTaskEnv): number {
+    return ConfigurationManager.processing.getPruneBatchSize(env);
+  }
+
+  protected createTarget(env: AuditLogCleanupTaskEnv): PruningTarget {
+    return new AuditLogDAO(env.ACCESS_BRIDGE_DB);
   }
 }
 
