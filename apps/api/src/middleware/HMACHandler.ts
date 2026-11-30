@@ -8,7 +8,7 @@ import {
 } from '@aws-access-bridge/shared/constants';
 import { ConfigurationManager } from '@aws-access-bridge/backend-runtime/config';
 import { INTERNAL_HEADER_PREFIX, INTERNAL_SIGNATURE_HEADER, INTERNAL_TIMESTAMP_HEADER } from '@aws-access-bridge/shared/constants';
-import { verifyHMACSignature, hashBody } from '@aws-access-bridge/backend-data/crypto/hmac';
+import { hashBody, verifyHMACSignature } from '@aws-access-bridge/backend-services/auth';
 import { ReplayGuard } from '@aws-access-bridge/backend-services/auth/ReplayGuard';
 import { UnauthorizedError } from '@rexezuge/errors';
 import { TimestampUtil } from '@rexezuge/shared';
@@ -24,12 +24,7 @@ class HMACHandler {
    *   Injected for the same reason, plus so a test can assert the replay path
    *   without standing up KV.
    */
-  public static async validateInternalRequest(
-    c: ApiContext,
-    next: Next,
-    clock?: Clock,
-    replayGuard?: ReplayGuard,
-  ): Promise<void> {
+  public static async validateInternalRequest(c: ApiContext, next: Next, clock?: Clock, replayGuard?: ReplayGuard): Promise<void> {
     const signature: string | undefined = c.req.header(INTERNAL_SIGNATURE_HEADER);
     const timestamp: string | undefined = c.req.header(INTERNAL_TIMESTAMP_HEADER);
     if (!signature || !timestamp) {

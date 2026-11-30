@@ -154,4 +154,65 @@ describe('UserAccessTokenDAO', () => {
       await expect(dao.delete('tid', 'user@test.com')).rejects.toThrow(DatabaseError);
     });
   });
+
+  describe('account-keyed reads', () => {
+    const row = {
+      token_id: 't1',
+      user_email: 'anchor@test.com',
+      user_id: 'usr_1',
+      name: 'ci',
+      created_at: 1,
+      expires_at: 2,
+      last_used_at: 3,
+    };
+
+    it("lists an account's tokens by id, and unattributed legacy rows by their anchor address", async () => {
+      vi.mocked(mockStmt.all).mockResolvedValue({
+        results: [row, { ...row, token_id: 't2', user_id: null, last_used_at: undefined }],
+      } as never);
+      const tokens = await new UserAccessTokenDAO(mockDb).getByUserId('usr_1', 'anchor@test.com');
+      expect(mockDb.prepare).toHaveBeenCalledWith(expect.stringContaining('user_id = ? OR (user_id IS NULL AND user_email = ?)'));
+      expect(mockStmt.bind).toHaveBeenCalledWith('usr_1', 'anchor@test.com');
+      expect(tokens.map((t) => [t.tokenId, t.userId])).toEqual([
+        ['t1', 'usr_1'],
+        ['t2', null],
+      ]);
+    });
+
+    it('counts only unexpired tokens by id, counting unattributed rows against the quota', async () => {
+      vi.mocked(mockStmt.first).mockResolvedValue({ total: 4 });
+      await expect(new UserAccessTokenDAO(mockDb).countActiveByUserId('usr_1', 'anchor@test.com')).resolves.toBe(4);
+      expect(mockDb.prepare).toHaveBeenCalledWith(expect.stringContaining('user_id IS NULL AND user_email = ?'));
+      expect(mockStmt.bind).toHaveBeenCalledWith('usr_1', 'anchor@test.com', expect.any(Number));
+    });
+
+    it('counts zero when the database answers nothing', async () => {
+      vi.mocked(mockStmt.first).mockResolvedValue(null);
+      await expect(new UserAccessTokenDAO(mockDb).countActiveByUserId('usr_1', 'a@test.com')).resolves.toBe(0);
+      await expect(new UserAccessTokenDAO(mockDb).countActiveByUserEmail('a@test.com')).resolves.toBe(0);
+    });
+
+    it('finds a token by id including expired ones when asked', async () => {
+      vi.mocked(mockStmt.first).mockResolvedValue(row as never);
+      const found = await new UserAccessTokenDAO(mockDb).getById('t1', false);
+      expect(found).toMatchObject({ tokenId: 't1', userId: 'usr_1' });
+      expect(mockStmt.bind).toHaveBeenCalledWith('t1');
+    });
+  });
+
+  describe('delete ownership', () => {
+    it('matches the id or the unattributed anchor when the caller resolved an account', async () => {
+      await new UserAccessTokenDAO(mockDb).delete('t1', 'anchor@test.com', 'usr_1');
+      expect(mockDb.prepare).toHaveBeenCalledWith(expect.stringContaining('user_access_tokens.user_id'));
+      expect(mockStmt.bind).toHaveBeenCalledWith('t1', 'usr_1', 'anchor@test.com');
+    });
+
+    it("narrows to unattributed rows on the address arm when no account resolved, never another account's token", async () => {
+      await new UserAccessTokenDAO(mockDb).delete('t1', 'anchor@test.com');
+      expect(mockDb.prepare).toHaveBeenCalledWith(
+        expect.stringContaining('user_access_tokens.user_id IS NULL AND user_access_tokens.user_email = ?'),
+      );
+      expect(mockStmt.bind).toHaveBeenCalledWith('t1', 'anchor@test.com');
+    });
+  });
 });

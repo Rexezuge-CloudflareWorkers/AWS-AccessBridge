@@ -48,8 +48,9 @@ import {
   ListTaskRunsRoute,
 } from '@/endpoints';
 import { activityAudit, apiAuthentication, hmacValidation, userAuthentication } from '@/middleware';
+import type { ApiApp } from '@/middleware';
 import { registerUserRoutes as registerContractRoutes } from '@/routes/userRoutes';
-import type { ApiApp } from '@/types';
+
 import { SPA_HTML } from '@/generated/spa-shell';
 import { log } from '@aws-access-bridge/shared/utils/Logger';
 
@@ -85,7 +86,10 @@ class AccessBridgeWorker extends AbstractEntrypointWorker {
           // `/user` (no slash) is matched by the `/user/*` auth surface; the redirect has to answer before it, as it did
           // when the route was registered ahead of the auth middleware, because it is what sends a signed-out browser to
           // `/user/` and so into the Zero Trust login flow.
-          { path: '/user', handler: (c, next) => (c.req.method === 'GET' ? c.redirect('/user/' + new URL(c.req.url).search) : next()) },
+          {
+            path: '/user',
+            handler: async (c, next) => (c.req.method === 'GET' ? c.redirect('/user/' + new URL(c.req.url).search) : next()),
+          },
           {
             path: '/api/*',
             handler: async (c, next) => {

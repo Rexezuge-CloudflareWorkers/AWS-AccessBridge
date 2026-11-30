@@ -43,7 +43,6 @@ describe('user profile routes (contract)', () => {
     expect(UserMetadataDAO.prototype.updatePreferredLanguage).toHaveBeenCalledWith('user@example.com', 'ja');
     expect(await response.json()).toEqual({ success: true, preferredLanguage: 'ja' });
   });
-
 });
 
 describe('assumables routes', () => {

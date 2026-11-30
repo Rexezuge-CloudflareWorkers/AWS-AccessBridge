@@ -2,6 +2,9 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { applyMigrations } from '../helpers/migrations';
 
+// The origin guard refuses a `/user/*` mutation with no Origin (the worker is reached same-origin by the SPA).
+const ORIGIN = 'http://localhost';
+
 // Offline-safe user-data matrix: empty-state reads plus a full PAT
 // lifecycle (D1-only, no AWS network). Proves PAT auth end-to-end by
 // using the minted token against /api/* (400 = auth passed, body
@@ -31,7 +34,7 @@ describe('User data + PAT lifecycle', () => {
 
     const createResponse: Response = await SELF.fetch('http://localhost/user/tokens', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
       body: JSON.stringify({ name: 'int-test-token' }),
     });
     expect(createResponse.status).toBe(200);
@@ -53,7 +56,7 @@ describe('User data + PAT lifecycle', () => {
 
     const deleteResponse: Response = await SELF.fetch('http://localhost/user/tokens', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
       body: JSON.stringify({ tokenId: created.tokenId }),
     });
     expect(deleteResponse.status).toBe(200);

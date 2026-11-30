@@ -9,24 +9,24 @@ import { KV_NAMESPACE_CREDENTIAL_CACHE, KV_NAMESPACE_DELIMITER } from '@aws-acce
  * a failure here means stored credentials became unreadable, which no unit test of the new code alone would show.
  */
 const FIXTURE = {
-  "key": "DYhZHX/NillJBwySUXZtHXB2slrq/Bk6eZc/AQr0Tt4=",
-  "oldKey": "tPPhBa9nurvRyheK6amjmPFXmsxwnCoqw4NwtfPnVc4=",
-  "accessKeyId": {
-    "encrypted": "heiS61v4XyC9JggZ48KHhWg08X/rmxku7d/fVnnn87+shsrc",
-    "iv": "nnqha58AoqDzHmYM"
+  key: 'DYhZHX/NillJBwySUXZtHXB2slrq/Bk6eZc/AQr0Tt4=',
+  oldKey: 'tPPhBa9nurvRyheK6amjmPFXmsxwnCoqw4NwtfPnVc4=',
+  accessKeyId: {
+    encrypted: 'heiS61v4XyC9JggZ48KHhWg08X/rmxku7d/fVnnn87+shsrc',
+    iv: 'nnqha58AoqDzHmYM',
   },
-  "secretAccessKey": {
-    "encrypted": "mmjhyc8M31SJqJXNZUVSUmoRUqrMK9TA0Fnv3ljHaVJuugDDYaJsDvrWbTqsAxyiqcY=",
-    "iv": "1bKkJXe7w7wGuIAH"
+  secretAccessKey: {
+    encrypted: 'mmjhyc8M31SJqJXNZUVSUmoRUqrMK9TA0Fnv3ljHaVJuugDDYaJsDvrWbTqsAxyiqcY=',
+    iv: '1bKkJXe7w7wGuIAH',
   },
-  "sessionToken": {
-    "encrypted": "aWvCYmZ9sJumSnld/HvG3gY5cwKf3qPgf9smp+/DF8yN6fb3bVlw0JCuBzMTOQ==",
-    "iv": "OlyMjRLhwdWfsSqQ"
+  sessionToken: {
+    encrypted: 'aWvCYmZ9sJumSnld/HvG3gY5cwKf3qPgf9smp+/DF8yN6fb3bVlw0JCuBzMTOQ==',
+    iv: 'OlyMjRLhwdWfsSqQ',
   },
-  "rotated": {
-    "encrypted": "lztPgPvpQRpWRJc3BpdmPpeUhrJDFuLRATwpIvTYwLL5Yif9",
-    "iv": "pbJg0qPEPbpUnBFI"
-  }
+  rotated: {
+    encrypted: 'lztPgPvpQRpWRJc3BpdmPpeUhrJDFuLRATwpIvTYwLL5Yif9',
+    iv: 'pbJg0qPEPbpUnBFI',
+  },
 } as const;
 
 function database(row: unknown): D1Database {

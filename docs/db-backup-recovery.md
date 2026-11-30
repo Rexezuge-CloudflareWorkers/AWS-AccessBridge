@@ -77,7 +77,7 @@ Keep the bucket private. The workflow uploads with the `aws s3 cp` CLI, so bucke
 
 ### How the run behaves
 
-- **Same database as the deploy.** The export job runs `scripts/deploy/prepare-wrangler-config.ts` exactly like Continuous Deployment, honoring `WRANGLER_JSONC`, `WRANGLER_PATCH_JSON`, and `WRANGLER_VARS_PATCH_JSON`. Whatever `ACCESS_BRIDGE_DB` resolves to at deploy time is what gets exported.
+- **Same database as the deploy.** The export job runs `rexezuge prepare-wrangler` exactly like Continuous Deployment, honoring `WRANGLER_JSONC`, `WRANGLER_PATCH_JSON`, and `WRANGLER_VARS_PATCH_JSON`. Whatever `ACCESS_BRIDGE_DB` resolves to at deploy time is what gets exported.
 - **Compression then encryption:** xz (`-T0 -6`), then AES-256-CBC (PBKDF2, 100k iterations, random salt). The unencrypted SQL is deleted before the artifact is stored; only the `.enc` file reaches the upload jobs.
 - **Automatic cleanup** past `BACKUP_RETENTION_DAYS` in each destination. The S3 prune only ever deletes `*.sql.xz` / `*.sql.xz.enc` (and the pre-xz `*.sql.gz[.enc]`) inside the `aws-access-bridge/production/` prefix.
 - **Empty-database guard:** if `prepare-wrangler-config.ts` had to create the D1 database, the `database_id` is still the template placeholder and the run aborts rather than uploading an empty dump as a "backup".
@@ -85,23 +85,7 @@ Keep the bucket private. The workflow uploads with the `aws s3 cp` CLI, so bucke
 
 ### Where the logic lives
 
-The workflow is only a job graph; each step delegates to an entrypoint in `scripts/backup/`, so the rules are testable without running Actions:
-
-| Entrypoint                       | Step                           | Notes                                                                         |
-| -------------------------------- | ------------------------------ | ----------------------------------------------------------------------------- |
-| `evaluate-destination-config.ts` | Detect Configured Destinations | Decides which jobs run; holds the fail-closed encryption policy               |
-| `resolve-d1-target.ts`           | Resolve D1 Database            | Reads `wrangler.jsonc` with `jsonc-parser`; enforces the empty-database guard |
-| `encrypt-backup.ts`              | Compress And Encrypt Backup    | Refuses to run without `BACKUP_ENCRYPTION_KEY`; deletes the plaintext         |
-| `upload-s3.ts`                   | Upload To S3                   | Upload, then prune only `*.sql.xz[.enc]` in the backup prefix                 |
-| `upload-webdav.ts`               | Upload To WebDAV               | Configures the rclone remote, uploads, then prunes by age                     |
-
-Each entrypoint carries a `#!` line and exports nothing; the guards it calls live in sibling modules without a shebang (`destination-config.ts`, `d1-target.ts`, `naming.ts`, `s3-prune.ts`, `webdav-target.ts`, `retention.ts`). See `scripts/README.md`. Run one locally to see what it would do in CI, for example:
-
-```bash
-pnpm exec tsx scripts/backup/evaluate-destination-config.ts
-```
-
-The exported helpers (`evaluateConfig`, `resolveD1Target`, `shouldDeleteBackup`) are covered by `test/backup/`.
+The workflow is a caller of the SDK's reusable `backup-d1.yml` (`Rexezuge-CloudflareWorkers/SDK/.github/workflows/backup-d1.yml@v1`), and the rules (the fail-closed encryption policy, the empty-database guard, the `*.sql.xz[.enc]`-only prune, the rclone remote) are `@rexezuge/tooling`'s, tested there. This repository no longer carries a copy; the D1 binding it exports is `features.d1` in `.rexezuge.jsonc`.
 
 ### Backup file location
 
@@ -148,7 +132,7 @@ There is no committed `wrangler.jsonc` in this repository, so materialize one fi
 
 ```bash
 pnpm install
-pnpm exec tsx scripts/deploy/prepare-wrangler-config.ts   # honors WRANGLER_JSONC / WRANGLER_PATCH_JSON if set
+pnpm exec rexezuge prepare-wrangler   # honors WRANGLER_JSONC / WRANGLER_PATCH_JSON if set
 ```
 
 #### Option A — Time Travel (usually the right answer)

@@ -9,7 +9,6 @@ import { DataCollectionConfigDAO } from '@aws-access-bridge/backend-data/dao/Dat
 import { createRequestScope } from '@aws-access-bridge/backend-services/composition';
 import type { AccessKeys } from '@aws-access-bridge/shared/model';
 
-
 // The kit's DAO is spied on its prototype rather than module-mocked, so the rest of `@rexezuge/d1` stays real.
 vi.spyOn(BackgroundTaskRunDAO.prototype, 'startRun').mockResolvedValue('run-0');
 for (const method of ['succeedRun', 'failRun', 'skipRun'] as const) {

@@ -12,21 +12,12 @@
     "language": "语言",
     "languageLoadFailed": "无法加载语言。",
     "languageSaveFailed": "无法保存语言。",
-    "loading": "加载中...",
     "perPage": "每页:",
     "resources": "资源",
     "resourcesHeading": "资源清单",
     "searchPlaceholder": "按账户ID或昵称搜索",
     "showingOf": "共{{total}}项,显示{{from}}–{{to}}",
     "unknownLanguage": "未知"
-  },
-  "auth": {
-    "authenticate": "使用Cloudflare Zero Trust进行身份验证",
-    "description": "请使用Cloudflare Zero Trust进行身份验证以访问此应用。",
-    "loadFailedDescription": "您的会话可能仍然有效。请重新加载重试；若问题持续，请联系管理员。",
-    "loadFailedTitle": "无法加载您的个人资料",
-    "required": "需要身份验证",
-    "retry": "重新加载"
   },
   "common": {
     "cancel": "取消",

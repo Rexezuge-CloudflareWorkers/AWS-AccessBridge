@@ -12,21 +12,12 @@
     "language": "Sprache",
     "languageLoadFailed": "Sprache konnte nicht geladen werden.",
     "languageSaveFailed": "Sprache konnte nicht gespeichert werden.",
-    "loading": "Wird geladen...",
     "perPage": "Pro Seite:",
     "resources": "Ressourcen",
     "resourcesHeading": "Ressourcenbestand",
     "searchPlaceholder": "Nach Konto-ID oder Spitzname suchen",
     "showingOf": "{{from}}–{{to}} von {{total}}",
     "unknownLanguage": "Unbekannt"
-  },
-  "auth": {
-    "authenticate": "Mit Cloudflare Zero Trust authentifizieren",
-    "description": "Bitte authentifizieren Sie sich mit Cloudflare Zero Trust, um auf diese Anwendung zuzugreifen.",
-    "loadFailedDescription": "Ihre Sitzung ist möglicherweise noch gültig. Laden Sie die Seite neu, um es erneut zu versuchen. Bleibt das Problem bestehen, wenden Sie sich an einen Administrator.",
-    "loadFailedTitle": "Profil konnte nicht geladen werden",
-    "required": "Authentifizierung erforderlich",
-    "retry": "Neu laden"
   },
   "common": {
     "cancel": "Abbrechen",

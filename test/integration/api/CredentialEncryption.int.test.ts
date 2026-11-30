@@ -2,7 +2,7 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { applyMigrations } from '../helpers/migrations';
 import { CredentialsDAO } from '@aws-access-bridge/backend-data/dao/CredentialsDAO';
-import { encryptData } from '../../helpers/aes';
+import { encryptData, generateAESGCMKey } from '../../helpers/aes';
 
 const MASTER_KEY = 'dGVzdC1tYXN0ZXIta2V5LWJhc2U2NC1lbmNvZGVkZWI=';
 const BASE_ARN = 'arn:aws:iam::123456789012:user/base';
@@ -170,9 +170,10 @@ describe('Per-feature credential keys', () => {
 
   it('fails loudly when the chain contains no key that can read it', async () => {
     await seedLegacyRow();
-    const wrongKey = 'bm90LXRoZS1rZXktYXQtYWxsLTMyLWJ5dGVzLWJhc2U2NA==';
+    // A well-formed key that did not write the row: no key in the chain authenticates it, so the kit's `open` fails closed.
+    const wrongKey = await generateAESGCMKey();
     const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [wrongKey], 3);
-    await expect(dao.getCredentialByPrincipalArn(legacyArn)).rejects.toThrow(/No key in the chain/);
+    await expect(dao.getCredentialByPrincipalArn(legacyArn)).rejects.toThrow();
   });
 
   it('rewrites an older-key row onto the current key on its next store', async () => {

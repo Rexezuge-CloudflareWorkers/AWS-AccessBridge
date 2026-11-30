@@ -17,7 +17,12 @@ import { AccessBridgeWorker } from '@/workers/AccessBridgeWorker';
 const ORIGIN = 'https://worker.example.com';
 
 function session(): unknown {
-  const statement = { bind: () => statement, first: async () => null, run: async () => ({ success: true }), all: async () => ({ results: [] }) };
+  const statement = {
+    bind: () => statement,
+    first: async () => null,
+    run: async () => ({ success: true }),
+    all: async () => ({ results: [] }),
+  };
   return { prepare: () => statement, withSession: () => session(), getBookmark: () => null };
 }
 
@@ -36,8 +41,8 @@ function json(body: unknown, headers: Record<string, string> = {}): RequestInit 
 
 beforeEach(() => {
   resetRateLimitForTests();
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(vi.fn());
+  vi.spyOn(console, 'error').mockImplementation(vi.fn());
 });
 
 describe('/user/* mutations', () => {
@@ -105,7 +110,13 @@ describe('internal (HMAC) requests', () => {
   it('rejects a signature with a stale timestamp (401)', async () => {
     const response = await call(
       '/api/aws/federate',
-      { headers: { [INTERNAL_SIGNATURE_HEADER]: 'abc', [INTERNAL_TIMESTAMP_HEADER]: '1000000000000', [INTERNAL_USER_EMAIL_HEADER]: 'a@example.com' } },
+      {
+        headers: {
+          [INTERNAL_SIGNATURE_HEADER]: 'abc',
+          [INTERNAL_TIMESTAMP_HEADER]: '1000000000000',
+          [INTERNAL_USER_EMAIL_HEADER]: 'a@example.com',
+        },
+      },
       env({ DEMO_MODE: 'false' }),
     );
     expect(response.status).toBe(401);
@@ -131,5 +142,46 @@ describe('/api/* throttling and caching', () => {
     const response = await call(path, {}, env({ DEMO_MODE: 'false' }));
     expect(response.headers.get('cache-control')).toContain('no-store');
     expect(response.headers.get('x-request-id')).toBeTruthy();
+  });
+});
+
+describe('routing and error reporting', () => {
+  it('redirects the legacy admin sub-pages, keeping path and query', async () => {
+    const response = await call('/admin/teams?x=1');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/user/app/admin/teams?x=1');
+  });
+
+  it('redirects GET /user ahead of authentication, so a signed-out browser reaches the login flow', async () => {
+    const response = await call('/user?a=b', {}, env({ DEMO_MODE: 'false' }));
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/user/?a=b');
+  });
+
+  it('does not redirect a mutation of /user: the guards answer it', async () => {
+    // Without an Origin the origin guard refuses it; with one it passes the guards, skips the redirect and meets authentication.
+    expect((await call('/user', json({}, {}), env({ DEMO_MODE: 'false' }))).status).toBe(403);
+    expect((await call('/user', json({}, { origin: ORIGIN }), env({ DEMO_MODE: 'false' }))).status).toBe(401);
+  });
+
+  it('masks a server fault in the envelope and reports it through the redacting logger', async () => {
+    const broken = {
+      withSession: () => ({
+        getBookmark: () => null,
+        prepare: () => ({
+          bind: () => ({
+            first: () => Promise.reject(new Error('D1 exploded: secret-table')),
+            all: () => Promise.reject(new Error('x')),
+            run: () => Promise.reject(new Error('x')),
+          }),
+        }),
+      }),
+      prepare: () => ({}),
+    };
+    const response = await call('/user/me', {}, env({ ACCESS_BRIDGE_DB: broken }));
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    const body = JSON.stringify(await response.json());
+    expect(body).not.toContain('secret-table');
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('Responding with a'));
   });
 });

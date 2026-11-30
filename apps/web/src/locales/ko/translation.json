@@ -12,21 +12,12 @@
     "language": "언어",
     "languageLoadFailed": "언어를 로드할 수 없습니다.",
     "languageSaveFailed": "언어를 저장할 수 없습니다.",
-    "loading": "로드 중...",
     "perPage": "페이지당:",
     "resources": "리소스",
     "resourcesHeading": "리소스 인벤토리",
     "searchPlaceholder": "계정 ID 또는 별명으로 검색",
     "showingOf": "총 {{total}}개 중 {{from}}–{{to}}",
     "unknownLanguage": "알 수 없음"
-  },
-  "auth": {
-    "authenticate": "Cloudflare Zero Trust로 인증",
-    "description": "이 애플리케이션에 액세스하려면 Cloudflare Zero Trust로 인증하세요.",
-    "loadFailedDescription": "세션이 아직 유효할 수 있습니다. 새로 고침하여 다시 시도하세요. 문제가 계속되면 관리자에게 문의하세요.",
-    "loadFailedTitle": "프로필을 불러올 수 없습니다",
-    "required": "인증 필요",
-    "retry": "새로 고침"
   },
   "common": {
     "cancel": "취소",

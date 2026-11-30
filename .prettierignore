@@ -1,0 +1,9 @@
+# Generated or machine-owned: formatting these only creates diffs the next tool run reverts.
+node_modules/
+coverage/
+dist/
+apps/web/dist/
+apps/api/src/generated/
+wrangler.jsonc
+worker-configuration.d.ts
+pnpm-lock.yaml

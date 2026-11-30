@@ -130,22 +130,24 @@ describe('maintenance routes', () => {
   });
 
   it('GET /user/admin/maintenance/task-runs lists runs with filters', async () => {
-    vi.mocked(BackgroundTaskRunDAO.prototype.listRuns).mockResolvedValue({ runs: [
-      {
-        runId: 'r1',
-        taskType: 'cost-data-collection',
-        status: 'success',
-        itemsProcessed: 3,
-        itemsFailed: 0,
-        summary: 'ok',
-        details: null,
-        errorMessage: null,
-        startedAt: 1,
-        completedAt: 2,
-        createdAt: 1,
-        applicationId: null,
-      },
-    ] });
+    vi.mocked(BackgroundTaskRunDAO.prototype.listRuns).mockResolvedValue({
+      runs: [
+        {
+          runId: 'r1',
+          taskType: 'cost-data-collection',
+          status: 'success',
+          itemsProcessed: 3,
+          itemsFailed: 0,
+          summary: 'ok',
+          details: null,
+          errorMessage: null,
+          startedAt: 1,
+          completedAt: 2,
+          createdAt: 1,
+          applicationId: null,
+        },
+      ],
+    });
     const c = createRouteContext({
       url: 'https://example.com/user/admin/maintenance/task-runs?taskType=cost-data-collection&limit=10',
       env: adminEnv(),

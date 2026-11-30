@@ -52,8 +52,7 @@ class CredentialsDAO extends EncryptedDAO {
       throw new NotFoundError('No credentials are stored for this principal.');
     }
 
-    const keys = this.encryptionKeys;
-    // A relationship-only row carries no ciphertext at all, so `decryptDataField`
+    // A relationship-only row carries no ciphertext at all, so `openField`
     // answers `undefined` for an absent envelope and throws only when an envelope
     // is present but no key authenticates it.
     return {

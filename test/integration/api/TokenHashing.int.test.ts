@@ -2,6 +2,9 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { applyMigrations, migrationFileNames } from '../helpers/migrations';
 
+// The origin guard refuses a `/user/*` mutation with no Origin (the worker is reached same-origin by the SPA).
+const ORIGIN = 'http://localhost';
+
 /**
  * Personal access tokens are stored as SHA-256 digests (`0034_pat_hashed_tokens.sql`).
  *
@@ -22,7 +25,7 @@ describe('PAT storage', () => {
   it('stores a digest, never the plaintext token', async () => {
     const response: Response = await SELF.fetch('http://localhost/user/tokens', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
       body: JSON.stringify({ name: 'hash-test-token' }),
     });
     expect(response.status).toBe(200);
@@ -41,7 +44,7 @@ describe('PAT storage', () => {
   it('authenticates the minted token and refuses a near miss', async () => {
     const response: Response = await SELF.fetch('http://localhost/user/tokens', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
       body: JSON.stringify({ name: 'auth-test-token' }),
     });
     const created = (await response.json()) as { token: string };

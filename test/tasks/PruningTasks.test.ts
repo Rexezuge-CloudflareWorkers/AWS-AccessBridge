@@ -4,7 +4,6 @@ import { AuditLogCleanupTask } from '@aws-access-bridge/background/scheduled/Aud
 import { BackgroundTaskRunDAO } from '@rexezuge/d1';
 import { AuditLogDAO } from '@aws-access-bridge/backend-data/dao/AuditLogDAO';
 
-
 // The kit's DAO is spied on its prototype rather than module-mocked: the pruning task is both a recorder and a target.
 vi.spyOn(BackgroundTaskRunDAO.prototype, 'startRun').mockResolvedValue('run-0');
 for (const method of ['succeedRun', 'failRun', 'skipRun'] as const) {
@@ -93,7 +92,11 @@ describe('pruning tasks', () => {
     // rather than throwing: a typo in one tuning knob should not take the whole
     // retention job down.
     vi.mocked(BackgroundTaskRunDAO.prototype.deleteOlderThan).mockResolvedValue(1);
-    await new BackgroundTaskRunPruningTask({} as D1Database).handle(createEvent(), env({ PRUNE_BATCH_SIZE: 'lots' }), {} as ExecutionContext);
+    await new BackgroundTaskRunPruningTask({} as D1Database).handle(
+      createEvent(),
+      env({ PRUNE_BATCH_SIZE: 'lots' }),
+      {} as ExecutionContext,
+    );
     expect(BackgroundTaskRunDAO.prototype.deleteOlderThan).toHaveBeenCalledWith(expect.any(Number), 500);
   });
 

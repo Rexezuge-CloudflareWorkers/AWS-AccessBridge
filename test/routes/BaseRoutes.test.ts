@@ -95,7 +95,10 @@ describe('IActivityAPIRoute', () => {
     // column names, constraint names, statement offsets), so a 5xx must fall
     // through to the same generic body as any other server-side fault.
     const c = createContext();
-    await handleRoute(new FailRoute(new DatabaseError('D1_ERROR: SELECT * FROM credentials: SQLITE_ERROR: no such column: secret at offset 42')), c);
+    await handleRoute(
+      new FailRoute(new DatabaseError('D1_ERROR: SELECT * FROM credentials: SQLITE_ERROR: no such column: secret at offset 42')),
+      c,
+    );
     expect(c.json).toHaveBeenCalledWith(
       { Exception: { Type: expect.any(String), Message: expect.not.stringContaining('SQLITE_ERROR') } },
       500,

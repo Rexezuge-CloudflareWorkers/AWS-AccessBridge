@@ -138,7 +138,9 @@ describe('Credential pre-warm cron against real D1 and KV', () => {
     await store.storeCredentialRelationship(dangling, 'arn:aws:iam::555555555555:role/Nowhere');
     // Order: Dangling is the oldest, Target the next; batch size 1.
     await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 5').run();
-    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 1 WHERE principal_arn = ?').bind(dangling).run();
+    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 1 WHERE principal_arn = ?')
+      .bind(dangling)
+      .run();
     await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 2 WHERE principal_arn = ?').bind(TARGET).run();
     stubSts();
     const batchOfOne = scopeEnv({ NUMBER_OF_CREDENTIALS_TO_REFRESH: '1' });

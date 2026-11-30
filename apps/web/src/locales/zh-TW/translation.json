@@ -12,21 +12,12 @@
     "language": "語言",
     "languageLoadFailed": "無法載入語言。",
     "languageSaveFailed": "無法儲存語言。",
-    "loading": "載入中...",
     "perPage": "每頁:",
     "resources": "資源",
     "resourcesHeading": "資源清單",
     "searchPlaceholder": "按帳戶ID或暱稱搜尋",
     "showingOf": "共{{total}}項,顯示{{from}}–{{to}}",
     "unknownLanguage": "未知"
-  },
-  "auth": {
-    "authenticate": "使用Cloudflare Zero Trust進行驗證",
-    "description": "請使用Cloudflare Zero Trust進行驗證以存取此應用程式。",
-    "loadFailedDescription": "您的工作階段可能仍然有效。請重新載入再試；若問題持續，請聯絡管理員。",
-    "loadFailedTitle": "無法載入您的個人資料",
-    "required": "需要驗證",
-    "retry": "重新載入"
   },
   "common": {
     "cancel": "取消",

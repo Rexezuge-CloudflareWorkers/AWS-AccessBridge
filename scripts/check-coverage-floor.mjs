@@ -29,14 +29,13 @@ Line/branch percentage floors, keyed by path suffix so the check survives moves.
  */
 const FLOORS = [
   // --- Authentication and the internal trust boundary -------------------------
-  { branch: 85, file: 'apps/api/src/middleware/MiddlewareHandlers.ts', line: 93 },
   { branch: 90, file: 'apps/api/src/middleware/HMACHandler.ts', line: 90 },
-  // The pre-authentication guards — CSRF and the auth-boundary rate limit. These
-  // were split out of `MiddlewareHandlers`, which keeps its own floor; a split
-  // that moved the floor with it would leave the new file unmeasured, and this
-  // is the file whose branches decide whether a request is refused.
-  { branch: 85, file: 'apps/api/src/middleware/RequestGuards.ts', line: 90 },
-  { branch: 82, file: 'packages/backend-services/src/auth/AccessAuthService.ts', line: 84 },
+  // Authentication (`accessAuth` / `apiKeyAuth` wiring), the HMAC gate every internal header must pass, and the audit
+  // trail. They replace `MiddlewareHandlers.ts`, `RequestGuards.ts` and `AccessAuthService.ts`, whose floors they inherit
+  // at the figures measured when the kit's guards and verifier took over.
+  { branch: 95, file: 'apps/api/src/middleware/authentication.ts', line: 95 },
+  { branch: 95, file: 'apps/api/src/middleware/internalRequests.ts', line: 95 },
+  { branch: 95, file: 'apps/api/src/middleware/activityAudit.ts', line: 85 },
   { branch: 84, file: 'packages/backend-services/src/auth/TokenService.ts', line: 95 },
   { branch: 45, file: 'packages/backend-data/src/crypto/hmac.ts', line: 90 },
   { branch: 67, file: 'packages/backend-services/src/identity/UserIdentityService.ts', line: 87 },
@@ -57,7 +56,6 @@ const FLOORS = [
   { branch: 80, file: 'packages/provider-clients/src/aws/FetchTimeout.ts', line: 82 },
 
   // --- Credential encryption and chain resolution ------------------------------
-  { branch: 83, file: 'packages/backend-data/src/crypto/aes-gcm.ts', line: 95 },
   { branch: 45, file: 'packages/backend-services/src/credential/CredentialChainWalker.ts', line: 91 },
   { branch: 91, file: 'packages/backend-services/src/credential/CredentialChainService.ts', line: 92 },
   { branch: 84, file: 'packages/backend-services/src/aws/assume-role/AssumeRoleService.ts', line: 84 },
@@ -72,7 +70,6 @@ const FLOORS = [
   // combinations, which every other suite reaches by mocking this DAO and so
   // never executes; `test/data/TaskRunStatus.test.ts` is the one suite that hands
   // it a real queryable, and it covers the writes.
-  { branch: 59, file: 'packages/backend-data/src/dao/BackgroundTaskRunDAO.ts', line: 82 },
   // The grants themselves, and the credential writes an admin performs.
   { branch: 61, file: 'packages/backend-data/src/dao/AssumableRolesDAO.ts', line: 78 },
   { branch: 71, file: 'packages/backend-services/src/credential/CredentialStoreService.ts', line: 75 },

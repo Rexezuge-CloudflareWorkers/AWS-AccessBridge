@@ -12,21 +12,12 @@
     "language": "Taal",
     "languageLoadFailed": "Taal kon niet worden geladen.",
     "languageSaveFailed": "Taal kon niet worden opgeslagen.",
-    "loading": "Laden...",
     "perPage": "Per pagina:",
     "resources": "Resources",
     "resourcesHeading": "Inventaris van resources",
     "searchPlaceholder": "Zoeken op account-ID of bijnaam",
     "showingOf": "{{from}}–{{to}} van {{total}}",
     "unknownLanguage": "Onbekend"
-  },
-  "auth": {
-    "authenticate": "Authenticeren met Cloudflare Zero Trust",
-    "description": "Authenticeer u met Cloudflare Zero Trust om toegang te krijgen tot deze applicatie.",
-    "loadFailedDescription": "Uw sessie is mogelijk nog geldig. Herlaad de pagina om het opnieuw te proberen. Neem contact op met een beheerder als dit aanhoudt.",
-    "loadFailedTitle": "Kan uw profiel niet laden",
-    "required": "Authenticatie vereist",
-    "retry": "Herladen"
   },
   "common": {
     "cancel": "Annuleren",

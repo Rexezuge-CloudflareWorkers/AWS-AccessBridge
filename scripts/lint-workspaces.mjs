@@ -12,18 +12,18 @@
  *   node scripts/lint-workspaces.mjs            # check only (CI)
  *   node scripts/lint-workspaces.mjs --fix      # autofix
  */
-import { spawnSync } from 'child_process';
-import { existsSync, readdirSync } from 'fs';
-import { dirname, join, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const shouldFix = process.argv.includes('--fix');
 const eslintArgs = ['--quiet', ...(shouldFix ? ['--fix'] : [])];
 
 // Root-level targets that are not inside a workspace package.
 const rootTargets = ['test', 'scripts', 'functions', 'vitest.config.mts', 'eslint.config.mjs']
-  .filter((target) => existsSync(join(repoRoot, target)))
+  .filter((target) => existsSync(path.join(repoRoot, target)))
   .map((target) => ({ label: target, path: target }));
 
 // Bounded per-process heap. Small enough to fit a 1 GB dev box, far above what
@@ -32,13 +32,13 @@ const NODE_OPTIONS = process.env.LINT_NODE_OPTIONS ?? '--max-old-space-size=2048
 
 const workspaceDirs = ['apps', 'packages']
   .flatMap((parent) => {
-    const parentPath = join(repoRoot, parent);
+    const parentPath = path.join(repoRoot, parent);
     if (!existsSync(parentPath)) return [];
     return readdirSync(parentPath, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => join(parentPath, entry.name));
+      .map((entry) => path.join(parentPath, entry.name));
   })
-  .filter((dir) => existsSync(join(dir, 'package.json')))
+  .filter((dir) => existsSync(path.join(dir, 'package.json')))
   .map((dir) => ({ label: dir.slice(repoRoot.length + 1), path: dir }));
 
 if (workspaceDirs.length === 0) {
@@ -46,7 +46,7 @@ if (workspaceDirs.length === 0) {
   process.exit(1);
 }
 
-const eslintBin = join(repoRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
+const eslintBin = path.join(repoRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
 const failures = [];
 const startedAt = Date.now();
 
@@ -61,11 +61,11 @@ for (const { label, path: target } of targets) {
     env: { ...process.env, NODE_OPTIONS },
   });
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(0);
-  if (result.status !== 0) {
+  if (result.status === 0) {
+    console.log(`ok (${seconds}s elapsed)`);
+  } else {
     failures.push(label);
     console.log(`FAIL (${seconds}s elapsed)`);
-  } else {
-    console.log(`ok (${seconds}s elapsed)`);
   }
 }
 

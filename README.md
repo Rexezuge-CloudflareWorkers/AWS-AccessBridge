@@ -113,7 +113,7 @@ cp apps/api/wrangler.template.jsonc wrangler.jsonc
 Then generate and upload the three secrets in one go (the script reads the store IDs from `wrangler.jsonc`, so create it first):
 
 ```bash
-pnpm exec tsx scripts/deploy/init-secrets.ts
+pnpm exec rexezuge init-secrets
 ```
 
 The script creates any declared secret that does not yet exist, generating a strong value for each, and is a no-op on re-run. Each encrypted surface gets its own key: `aws-access-bridge-credential-encryption-key`, `aws-access-bridge-credential-cache-encryption-key`, and the HMAC secret `aws-access-bridge-internal-request-hmac-secret`. The former single `aws-access-bridge-aes-encryption-key` is no longer read, created, or required; delete it after deploying if your store still holds it.
@@ -187,7 +187,7 @@ Deployment runs after CI succeeds on `main` (the recommended path for forks), an
 2. **Create a Cloudflare API token** ([dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens)) with: Account → Workers Scripts **Edit**, Workers KV Storage **Edit**, D1 **Edit**, Cloudflare Secrets Store **Edit**, Cloudflare Pages **Edit** (only for the Pages job), and Zone → Workers Routes **Edit** (only for custom routes).
 3. **Add GitHub Secrets** (`Settings → Secrets and variables → Actions → Secrets`): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 4. **Add a GitHub Variable**: `WRANGLER_JSONC` — paste the **entire contents** of your local `wrangler.jsonc`. If empty, the workflow falls back to `apps/api/wrangler.template.jsonc` and provisions the resources itself. (The workflow writes it out at the start of each run, since the file is gitignored.)
-5. **Push to `main`.** Once CI passes, the deployment prepares the config via `scripts/deploy/prepare-wrangler-config.ts` (apply `WRANGLER_PATCH_JSON` / `WRANGLER_VARS_PATCH_JSON`, check it carries every binding and var the template declares, fill `000…` placeholder IDs, provision missing resources), initializes missing secrets, applies pending migrations, builds the SPA, hides stray OpenNext/Next.js config files (defensive — wrangler would otherwise delegate to the OpenNext build), then runs `wrangler deploy --dry-run` and `wrangler deploy`, retrying each deploy step up to 3 attempts.
+5. **Push to `main`.** Once CI passes, the deployment (the SDK's reusable `worker-cd.yml`) prepares the config with `rexezuge prepare-wrangler` (apply `WRANGLER_PATCH_JSON` / `WRANGLER_VARS_PATCH_JSON`, check it carries every binding and var the template declares, fill `000…` placeholder IDs, provision missing resources), initializes missing secrets, applies pending migrations, builds the SPA, then runs `wrangler deploy --dry-run` and `wrangler deploy`, retrying each deploy step up to 3 attempts.
 
 A second job, `deploy-pages`, builds the SPA and deploys it to Cloudflare Pages with the `API_WORKER` service binding (from `apps/web/wrangler.template.jsonc`), defaulting to `aws-access-bridge-web` when the `CLOUDFLARE_PAGES_PROJECT_NAME` variable is unset.
 
@@ -197,7 +197,9 @@ The `Upstream Sync` workflow pulls `main` from the upstream repository (weekly, 
 
 ### Keeping `WRANGLER_JSONC` up to date
 
-The template evolves, so an older `WRANGLER_JSONC` can fall behind. `prepare-wrangler-config.ts` refuses to deploy a config that omits any binding or var the template declares and names every gap. If CI reports a coverage error, diff your variable against `apps/api/wrangler.template.jsonc` and resync — or supply the missing vars through `WRANGLER_VARS_PATCH_JSON`. KV namespaces are excluded (they are injected automatically when missing), and `ratelimits` / `workflows` blocks are not covered at all, so keep those in sync yourself.
+> **Binding rename (D1 `AccessBridgeDB` → `ACCESS_BRIDGE_DB`, KV `AccessBridgeKV` → `ACCESS_BRIDGE_KV`).** The family manifest only accepts UPPER_SNAKE binding names. A `WRANGLER_JSONC` variable written for the old names fails `prepare-wrangler`'s coverage check naming them: rename the two `binding` values in it (the database and namespace themselves are untouched, so no data moves). Deployments that use the template need nothing.
+
+The template evolves, so an older `WRANGLER_JSONC` can fall behind. `rexezuge prepare-wrangler` refuses to deploy a config that omits any binding or var the template declares and names every gap. If CI reports a coverage error, diff your variable against `apps/api/wrangler.template.jsonc` and resync — or supply the missing vars through `WRANGLER_VARS_PATCH_JSON`. KV namespaces are excluded (they are injected automatically when missing), and `ratelimits` / `workflows` blocks are not covered at all, so keep those in sync yourself.
 
 Deployment variables: `WRANGLER_PATCH_JSON` (JSON object merged into the **top level** of `wrangler.jsonc` — routes, placement) and `WRANGLER_VARS_PATCH_JSON` (string values merged into top-level **`vars`** — e.g. `POLICY_AUD`, `TEAM_DOMAIN`). Do not put secrets in either; use GitHub secrets or Cloudflare Secrets Store.
 

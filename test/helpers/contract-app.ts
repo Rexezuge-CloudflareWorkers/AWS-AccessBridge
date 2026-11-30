@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { createApiApp } from '@rexezuge/http/hono';
 import { registerUserRoutes } from '@/routes/userRoutes';
 import { serviceEnv } from './service-env';
@@ -6,7 +7,10 @@ import { serviceEnv } from './service-env';
  * The contract-registered routes behind a stand-in authenticator: the real kit app (envelope, validation, fail-closed
  * contract auth) with the sign-in already decided, so a suite exercises the handler and its services over mocked DAOs.
  */
-export function contractApp(email: string = 'user@example.com', userId: string | undefined = 'usr_test'): {
+export function contractApp(
+  email: string = 'user@example.com',
+  userId: string | undefined = 'usr_test',
+): {
   call(path: string, init?: { method?: string; body?: unknown; env?: object }): Promise<Response>;
 } {
   const app = createApiApp<Env>({
@@ -31,7 +35,7 @@ export function contractApp(email: string = 'user@example.com', userId: string |
             body: init.body === undefined ? undefined : JSON.stringify(init.body),
           }),
           { ...serviceEnv(), ...init.env } as unknown as Env,
-          { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext,
+          { waitUntil: vi.fn(), passThroughOnException: vi.fn() } as unknown as ExecutionContext,
         ),
       );
     },

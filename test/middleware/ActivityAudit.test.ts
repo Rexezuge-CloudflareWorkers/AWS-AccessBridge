@@ -1,16 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
+import { createApiApp } from '@rexezuge/http/hono';
+import type { FamilyContext } from '@rexezuge/http/hono';
 import {
   CF_CONNECTING_IP_HEADER,
   CF_RAY_HEADER,
   API_WORKER_BASE_HOSTNAME,
-  DEMO_USER_EMAIL,
   FORWARDED_FOR_HEADER,
-  INTERNAL_USER_EMAIL_HEADER,
-  SELF_WORKER_BASE_HOSTNAME,
 } from '@aws-access-bridge/shared/constants';
-import { UnauthorizedError } from '@rexezuge/errors';
-import { TokenService } from '@aws-access-bridge/backend-services/auth';
 
 const { auditLogCreateSpy, auditLogConstructorSpy, waitUntilSpy } = vi.hoisted(() => {
   return {
@@ -36,24 +32,27 @@ vi.mock('@aws-access-bridge/backend-data/dao/AuditLogDAO', () => {
 
 import { activityAudit } from '@/middleware';
 
-type TestApp = Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>;
+type Handler = (c: FamilyContext<Env>) => Response | Promise<Response>;
 
 /**
- * Mounts a handler whose `Context` type differs from the app's.
- *
- * `MiddlewareHandlers` returns handlers typed against Hono's `RequestContext`, which
- * requires `[GET_MATCH_RESULT]` on `req` and is therefore not satisfied by a
- * generically-typed app. That produced nine "no overload matches" errors on
- * `app.use(...)` — the middleware is fine, the two context types are simply declared
- * independently.
- *
- * The mismatch is erased **here**, once, rather than at each of the nine call sites:
- * the alternative is nine casts that each hide the same fact, and a reader would have to
- * establish nine times that this one is the same known variance gap. The test is about
- * the middleware's behaviour, not Hono's inference.
+ * The audit hook mounted as the kit mounts it (`beforeAuth`), over routes the test registers, so the status it records is
+ * the one the real error boundary answers.
  */
-function mount(app: TestApp, path: string, handler: (c: never, next: never) => Promise<unknown>): void {
-  app.use(path, handler as unknown as Parameters<TestApp['use']>[1]);
+function newApp(): {
+  get(path: string, handler: Handler): void;
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response>;
+} {
+  const routes: Array<[string, Handler]> = [];
+  return {
+    get: (path, handler) => void routes.push([path, handler]),
+    fetch: async (request, env, ctx) =>
+      createApiApp<Env>({
+        hooks: { beforeAuth: [{ path: '*', handler: activityAudit() }] },
+        routes: (_app, { hono }) => {
+          for (const [path, handler] of routes) hono.get(path, handler);
+        },
+      }).fetch(request, env, ctx),
+  };
 }
 
 function createExecutionContext(): ExecutionContext {
@@ -144,8 +143,7 @@ describe('activityAudit hook', () => {
 
   describe('records', () => {
     it('writes an audit log entry with the authenticated user and response status', async () => {
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
-      mount(app, '*', activityAudit());
+      const app = newApp();
       app.get('/api/test', async (c) => {
         c.set('AuthenticatedUserEmailAddress', 'user@example.com');
         return c.json({ ok: true }, 201);
@@ -186,8 +184,7 @@ describe('activityAudit hook', () => {
     });
 
     it('uses the first forwarded-for address for trusted Pages proxy audit logs', async () => {
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
-      mount(app, '*', activityAudit());
+      const app = newApp();
       app.get('/api/test', async (c) => {
         c.set('AuthenticatedUserEmailAddress', 'user@example.com');
         return c.json({ ok: true });
@@ -223,8 +220,7 @@ describe('activityAudit hook', () => {
     });
 
     it('ignores spoofed forwarded-for headers for direct audit logs', async () => {
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
-      mount(app, '*', activityAudit());
+      const app = newApp();
       app.get('/api/test', async (c) => {
         c.set('AuthenticatedUserEmailAddress', 'user@example.com');
         return c.json({ ok: true });
@@ -259,9 +255,29 @@ describe('activityAudit hook', () => {
       );
     });
 
+    it('records the entry without an account id when the account cannot be resolved', async () => {
+      const app = newApp();
+      app.get('/api/test', async (c) => {
+        c.set('AuthenticatedUserEmailAddress', 'user@example.com');
+        return c.json({ ok: true });
+      });
+      const broken = {
+        ...createEnv(),
+        ACCESS_BRIDGE_DB: {
+          prepare: () => {
+            throw new Error('D1 down');
+          },
+        },
+      } as unknown as Env;
+
+      const response: Response = await app.fetch(new Request('https://worker.example.com/api/test'), broken, createExecutionContext());
+
+      expect(response.status).toBe(200);
+      expect(auditLogCreateSpy).toHaveBeenCalledWith(expect.objectContaining({ userEmail: 'user@example.com', userId: null }));
+    });
+
     it('writes no audit entry for an unauthenticated 401', async () => {
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
-      mount(app, '*', activityAudit());
+      const app = newApp();
       app.get('/api/test', async (c) => {
         return c.json(
           {
@@ -297,9 +313,8 @@ describe('activityAudit hook', () => {
      * it, so the observable property is that a failing request stays failing.
      */
     it('never turns a failing request into a success while skipping the audit write', async () => {
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
+      const app = newApp();
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      mount(app, '*', activityAudit());
       app.get('/api/test', () => {
         throw Object.assign(new Error('upstream exploded'), { status: 401 });
       });
@@ -321,8 +336,7 @@ describe('activityAudit hook', () => {
       // already carry its own rejection handler.
       auditLogCreateSpy.mockRejectedValue(new Error('D1 unavailable'));
 
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
-      mount(app, '*', activityAudit());
+      const app = newApp();
       app.get('/api/test', async (c) => {
         c.set('AuthenticatedUserEmailAddress', 'user@example.com');
         return c.json({ ok: true });
@@ -341,8 +355,7 @@ describe('activityAudit hook', () => {
         throw new Error('no database binding');
       });
 
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
-      mount(app, '*', activityAudit());
+      const app = newApp();
       app.get('/api/test', async (c) => {
         c.set('AuthenticatedUserEmailAddress', 'user@example.com');
         return c.json({ ok: true });
@@ -354,8 +367,7 @@ describe('activityAudit hook', () => {
     });
 
     it('audits a failed request with a 5xx status and does not swallow the error', async () => {
-      const app = new Hono<{ Bindings: Env; Variables: { AuthenticatedUserEmailAddress: string } }>();
-      mount(app, '*', activityAudit());
+      const app = newApp();
       app.get('/api/test', () => Promise.reject(new Error('boom')));
 
       const response: Response = await app.fetch(new Request('https://worker.example.com/api/test'), createEnv(), createExecutionContext());

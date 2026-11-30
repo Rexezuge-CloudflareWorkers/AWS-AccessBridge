@@ -1,4 +1,4 @@
-import type { FamilyContext, FamilyMiddleware } from '@rexezuge/http/hono';
+import type { ApiApp as KitApiApp, FamilyContext, FamilyMiddleware } from '@rexezuge/http/hono';
 
 /**
  * The Hono context and middleware every route and hook here sees: this worker's bindings plus the kit's variables
@@ -7,4 +7,6 @@ import type { FamilyContext, FamilyMiddleware } from '@rexezuge/http/hono';
 type ApiContext = FamilyContext<Env>;
 type ApiMiddleware = FamilyMiddleware<Env>;
 
-export type { ApiContext, ApiMiddleware };
+type ApiApp = KitApiApp<Env>;
+
+export type { ApiApp, ApiContext, ApiMiddleware };

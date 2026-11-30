@@ -4,17 +4,17 @@ import { getRequestScope, Tokens } from '@aws-access-bridge/backend-services/com
 import { DEFAULT_DEMO_MODE } from '@aws-access-bridge/shared/constants';
 import { tokenContract, userContract } from '@aws-access-bridge/contracts';
 import { registerContract } from '@rexezuge/http/hono';
-import type { ApiApp } from '../types';
+import type { ApiApp } from '@/middleware';
 
 /**
  * A language the SPA does not ship is refused rather than silently stored as English: `normalize` maps anything unknown
  * to `en`, so an unsupported tag is only acceptable when it is a genuine English alias.
  */
-const ENGLISH_ALIASES: readonly string[] = ['en', 'en-us', 'en_us', 'en-gb', 'en_gb'];
+const ENGLISH_ALIASES: ReadonlySet<string> = new Set(['en', 'en-us', 'en_us', 'en-gb', 'en_gb']);
 
 function assertSupportedLanguage(raw: string): void {
   const candidate: string = raw.trim().toLowerCase();
-  if (candidate !== '' && !LocaleUtil.isSupported(raw) && LocaleUtil.normalize(raw) === 'en' && !ENGLISH_ALIASES.includes(candidate)) {
+  if (candidate !== '' && !LocaleUtil.isSupported(raw) && LocaleUtil.normalize(raw) === 'en' && !ENGLISH_ALIASES.has(candidate)) {
     throw new BadRequestError('Unsupported language.');
   }
 }

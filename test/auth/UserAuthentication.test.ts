@@ -13,14 +13,15 @@ const TEAM = 'https://team.example.com';
 const AUD = 'aud-123';
 
 const identity = { resolveUserId: vi.fn<(email: string) => Promise<string | null>>() };
-const tokenService = { authenticateWithPAT: vi.fn<(token: string) => Promise<string>>() };
+const tokenService = { authenticateWithPAT: vi.fn<(token: string, defer?: unknown) => Promise<string>>() };
 
 vi.mock('@aws-access-bridge/backend-services/composition', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@aws-access-bridge/backend-services/composition')>();
   return {
     ...actual,
     getRequestScope: () => ({
-      get: (token: symbol) => (token === actual.Tokens.UserIdentityService ? identity : token === actual.Tokens.TokenService ? tokenService : undefined),
+      get: (token: symbol) =>
+        token === actual.Tokens.UserIdentityService ? identity : token === actual.Tokens.TokenService ? tokenService : undefined,
     }),
   };
 });
@@ -37,11 +38,20 @@ function app() {
   });
 }
 
-async function call(path: string, env: TestEnv, headers: Record<string, string> = {}): Promise<Response> {
-  return app().fetch(new Request(`https://app.example.com${path}`, { headers }), env as unknown as Env, {
-    waitUntil: () => undefined,
-    passThroughOnException: () => undefined,
-  } as unknown as ExecutionContext);
+async function call(
+  path: string,
+  env: TestEnv,
+  headers: Record<string, string> = {},
+  waitUntil: (promise: Promise<unknown>) => void = vi.fn(),
+): Promise<Response> {
+  return app().fetch(
+    new Request(`https://app.example.com${path}`, { headers }),
+    env as unknown as Env,
+    {
+      waitUntil,
+      passThroughOnException: vi.fn(),
+    } as unknown as ExecutionContext,
+  );
 }
 
 const ACCESS_ENV: TestEnv = { TEAM_DOMAIN: TEAM, POLICY_AUD: AUD, ENVIRONMENT: 'production' };
@@ -51,8 +61,8 @@ async function withToken(claims: { email: string; emailVerified?: boolean; expir
 }
 
 beforeEach(() => {
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(vi.fn());
+  vi.spyOn(console, 'debug').mockImplementation(vi.fn());
   vi.stubGlobal('fetch', accessJwksFetch(TEAM));
   identity.resolveUserId.mockReset().mockResolvedValue('usr_1');
   tokenService.authenticateWithPAT.mockReset();
@@ -119,7 +129,9 @@ describe('/user/* Cloudflare Access', () => {
   });
 
   it('refuses a platform identity that is unverified or has no email', async () => {
-    expect((await call('/user/whoami', { ACCESS: { getIdentity: async () => ({ email: 'a@example.com', emailVerified: false }) } })).status).toBe(401);
+    expect(
+      (await call('/user/whoami', { ACCESS: { getIdentity: async () => ({ email: 'a@example.com', emailVerified: false }) } })).status,
+    ).toBe(401);
     expect((await call('/user/whoami', { ACCESS: { getIdentity: async () => ({}) } })).status).toBe(401);
     expect((await call('/user/whoami', {})).status).toBe(401);
   });
@@ -137,7 +149,11 @@ describe('/user/* Cloudflare Access', () => {
   });
 
   it('fails every request closed when DEV_AUTH_EMAIL is set in production', async () => {
-    const response = await call('/user/whoami', { ...ACCESS_ENV, DEV_AUTH_EMAIL: 'dev@example.com' }, await withToken({ email: 'a@example.com' }));
+    const response = await call(
+      '/user/whoami',
+      { ...ACCESS_ENV, DEV_AUTH_EMAIL: 'dev@example.com' },
+      await withToken({ email: 'a@example.com' }),
+    );
     expect(response.status).toBe(500);
   });
 
@@ -183,5 +199,22 @@ describe('/api/* programmatic surface', () => {
     const response = await call('/api/whoami', { DEMO_MODE: 'true' });
     expect(response.status).toBe(200);
     expect((await response.json()) as { email: string }).toMatchObject({ email: DEMO_USER_EMAIL });
+  });
+
+  it('refuses an internal-looking request that carries no user email header', async () => {
+    const response = await call('/api/whoami', {}, { 'x-internal-timestamp': '1' });
+    expect(response.status).toBe(401);
+  });
+
+  it('detaches the token last-used write, and a failing write never rejects the request', async () => {
+    const waited: Array<Promise<unknown>> = [];
+    tokenService.authenticateWithPAT.mockImplementation(async (_token, defer?: unknown) => {
+      (defer as (work: Promise<unknown>) => void)(Promise.reject(new Error('D1 down')));
+      return 'owner@example.com';
+    });
+    const response = await call('/api/whoami', {}, { Authorization: 'Bearer abc' }, (promise) => void waited.push(promise));
+    expect(response.status).toBe(200);
+    expect(waited).toHaveLength(1);
+    await expect(waited[0]).resolves.toBeUndefined();
   });
 });

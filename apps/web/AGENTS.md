@@ -2,11 +2,11 @@
 
 Scope: `apps/web/**`. Parent index: [`../../AGENTS.md`](../../AGENTS.md). Workspace and layer rules: [`../../docs/agents/repo/AGENTS.md`](../../docs/agents/repo/AGENTS.md).
 
-Vite React SPA served at `/user/` — the canonical entry, protected by Cloudflare Access, so top-level navigation there triggers the Zero Trust login. Pages live under `/user/app/*`. Entry `src/main.tsx` → `src/SpaApp.tsx`: auth gate via `useAuth`, language state via `hooks/useSpaLanguage`, routing via `hooks/useRouter`, and a `SpaNavbar` with a controlled `LanguageSelector`.
+Vite React SPA served at `/user/` — the canonical entry, protected by Cloudflare Access, so top-level navigation there triggers the Zero Trust login. Pages live under `/user/app/*`. Entry `src/main.tsx` → `src/SpaApp.tsx`: the kit's `LocalizedCurrentUserGate` over `hooks/useAuth` (sign-in on 401/403 only, a retry screen for any other failure, labels in all twelve locales owned by the kit), language state via the kit's `useSpaLanguage`, routing via `hooks/useRouter`, and a `SpaNavbar` with a controlled `LanguageSelector`.
 
 ## One request path
 
-`src/lib/api.ts` holds the same-origin `@rexezuge/web` client and `apiRequest<T>`, the **only** request helper. The SDK owns response parsing and normalizes failures to `ServiceError`; the app's `isUnauthorized` predicate distinguishes a 401 from authorization failures and server errors. Service functions in `src/services/` keep endpoint paths and payload types and use `apiRequest` — never `fetch` inside a component or a hook. `apiRequest<T>` raises a `ServiceError` (not `SyntaxError`) for a non-JSON 2xx body, from the SDK.
+`src/lib/api.ts` holds the same-origin `@rexezuge/web` client (D1 bookmarks round-trip by default), `api.user` / `api.tokens` (`createContractClient` over `@aws-access-bridge/contracts`: `/user/me` and the tokens) and `apiRequest<T>`, the request helper for the endpoints still hand-typed (`docs/agents/contracts-todo.md`). The SDK owns response parsing and normalizes failures to `ServiceError`; the app's `isUnauthorized` predicate distinguishes a 401 from authorization failures and server errors. Service functions in `src/services/` keep endpoint paths and payload types and use `apiRequest` — never `fetch` inside a component or a hook. `apiRequest<T>` raises a `ServiceError` (not `SyntaxError`) for a non-JSON 2xx body, from the SDK.
 
 ## Shared web primitives come from the SDK
 
@@ -32,7 +32,6 @@ That line is load-bearing; deleting it unstyles every kit primitive in the SPA. 
 | `lib/requestGuard.ts`      | `createRequestGuard` — the framework-free ordering rule behind `hooks/useRequestGuard.ts`                                                                                                                                  |
 | `lib/authOutcome.ts`       | `classifyAuthFailure` — 401 → `expired-session`, everything else → `load-failed`                                                                                                                                           |
 | `lib/format.ts`            | locale-aware dates and numbers; `formatAmount` renders a symbol-less "mixed currency" figure when the currency is `null`                                                                                                   |
-| `lib/language.ts`          | `resolvePreferredLanguage` — the detection precedence as a pure function; `hooks/useSpaLanguage` only carries the state                                                                                                    |
 | `lib/accountVisibility.ts` | `applyHiddenToggle` — the hidden-role toggle over a fetched account/role set, without a renderer                                                                                                                           |
 | `lib/shellExport.ts`       | `formatShellExport`, the canonical home of the shell snippet (both rendered and copied text)                                                                                                                               |
 | `lib/constants.ts`         | `ZERO_TRUST_AUTHENTICATION_PATH`, `DEFAULT_TEAM_ID`                                                                                                                                                                        |
@@ -57,13 +56,13 @@ Hooks and components that can issue overlapping requests **must** use `hooks/use
 
 `hooks/useToast.ts` owns `message` / `showMessage` / `dismiss`, passed down as `showMessage`. `ShowMessage` is the exported prop type — take it rather than re-spelling `(type: 'success' | 'error', text: string) => void`. The dismissal timer lives in a ref, so a new toast replaces the old one's timer instead of being dismissed early by it, and unmounting does not leave a timer calling `setState` on a component that is gone.
 
-Domain hooks `useTeams` / `useResources` / `useResource` / `useRouter` / `useAccountMutations` / `useOnboardingWizard` / `useSpaLanguage` own fetching and state per vertical slice.
+Domain hooks `useTeams` / `useResources` / `useResource` / `useRouter` / `useAccountMutations` / `useOnboardingWizard` own fetching and state per vertical slice.
 
 ## A failure is not an empty answer
 
 **`loadSummary` in `resourceService` throws; it does not resolve `null`.** It used to `return res.ok ? readJson(...) : null`, which made a 500 indistinguishable from an account with no resources — the inventory rendered its empty state and the failure was never surfaced. `useResources` already has a `summaryError` path for exactly this.
 
-`Unauthorized` takes a `reason` so a _failed profile load_ gets a reload button instead of a login prompt, since re-authenticating cannot fix a 500. Same reasoning in `lib/authOutcome.ts`.
+The kit's `CurrentUserGate` shows the sign-in screen for 401 and 403 only and a retry screen for everything else, since re-authenticating cannot fix a 500; its strings come from `@rexezuge/web/i18n`, so this app has no `auth.*` locale keys.
 
 ## All admin mutations go through `adminService`
 
@@ -87,9 +86,9 @@ The seven `components/admin/*Tab.tsx` files used to call the removed `apiFetch` 
 
 SPA UI strings live in `src/locales/<tag>/translation.json` — **12 locales**: `en`, `de`, `fr`, `es`, `it`, `nl`, `pt`, `pl`, `ja`, `zh-CN`, `zh-TW`, `ko` — consumed via `useTranslation()`. Always pass the English default: `t('ns.key', 'English Default')`, so a missing key still renders.
 
-- **Adding a key**: add it with its English default to `en/translation.json` first, then mirror it into the other 11 bundles in the same key order. Validate with `pnpm run validate:locales` (`scripts/i18n/validate_locales.ts`, rules in `scripts/i18n/locale-checks.ts`, unit-tested in `test/scripts/locale-checks*.test.ts`; both `pnpm run checks` and the `locales` CI job run it). It checks JSON validity, key parity with no extras, `{{placeholder}}` parity, no empty or non-string values **in `en` as well as the others** (`en` is the fallback for every missing key, so an empty value there is indistinguishable from a missing one), and it resolves every `t()` call site, comparing the inline default against the bundle and reporting dynamic keys it cannot check. It no longer cross-checks declared tag lists: `SUPPORTED_LANGUAGES` (`src/i18n.ts`) is now `SUPPORTED_LOCALES` (`shared/utils/LocaleUtil.ts`), so there is no second list to disagree with the directories. Key **order** is deliberately not checked.
-- **Lazy loading**: `src/i18n.ts` code-splits per-locale chunks (`loadLanguage`, `import.meta.glob`; `normalizeLanguage` delegates to shared `LocaleUtil`). Never statically import a non-English locale — importing the rest breaks code-splitting (Vite's `INEFFECTIVE_DYNAMIC_IMPORT` warning).
-- **Detection precedence**: backend `preferredLanguage` (`GET /user/me`) > `localStorage('aws-access-bridge-lng')` > `navigator.language` > `en`. `hooks/useSpaLanguage` owns it — explicit `language` / `languageStatus` / `languagePending`, a `languageChanged` listener, `<html lang>` sync, a backend-authoritative save (`load → PUT → localStorage → reloadUser`), and an `unknown` error state that disables the controlled `LanguageSelector`.
+- **Adding a key**: add it with its English default to `en/translation.json` first, then mirror it into the other 11 bundles. Validate with `pnpm run validate:locales` (`rexezuge locales validate --base en --call-sites apps/web/src`; `pnpm run checks` and the `locales` CI job run it): JSON validity, key parity with no extras, `{{placeholder}}` parity, no empty values (in `en` too), and every `t()` call site resolved against the bundles; keys no call site reaches are reported as advisories.
+- **Lazy loading**: `src/i18n.ts` is `createSpaI18n` (`bundlesByTag` over `import.meta.glob`, English eager). Never statically import a non-English locale — importing the rest breaks code-splitting (Vite's `INEFFECTIVE_DYNAMIC_IMPORT` warning). `spaI18n.normalize` canonicalizes a tag (`zh-HK` and `zh-Hant-TW` resolve to `zh-TW`).
+- **Detection precedence**: backend `preferredLanguage` (`GET /user/me`) > `localStorage('aws-access-bridge-lng')` > `navigator.language` > `en`. The kit's `useSpaLanguage` owns it (`language`, `status`, `pending`, `changeLanguage`, `<html lang>` sync); `SpaApp` supplies the `persist` callback (`PUT /user/me`, then reload the user) and shows the toasts, and an error state disables the controlled `LanguageSelector`.
 - **There is no backend locale bundle.** `shared/src/i18n/` and its twelve empty `strings: {}` tables were removed: no `src` file called `getBackendStrings`, every table was empty, and all twelve declared `locale: 'en'`. `validate:locales` covers the web catalogs only, so a passing check says nothing about server-side text. If backend translation is ever added, start from `LocaleUtil` / `SUPPORTED_LOCALES` and add a validator in the same change.
 - API error `Message` strings stay English, with stable `Type` codes. Translate display-side only.
 

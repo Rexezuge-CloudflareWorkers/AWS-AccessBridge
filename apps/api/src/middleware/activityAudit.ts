@@ -11,18 +11,12 @@ import type { ApiContext, ApiMiddleware } from './types';
  */
 function activityAudit(): ApiMiddleware {
   return async (c, next) => {
-    let statusCode: number = 200;
-    try {
-      await next();
-      statusCode = c.res.status;
-    } catch (error: unknown) {
-      statusCode = error instanceof Error && 'status' in error && typeof error.status === 'number' ? error.status : 500;
-      throw error;
-    } finally {
-      const authenticatedEmail: string | undefined = c.get('AuthenticatedUserEmailAddress');
-      if (statusCode !== 401 || authenticatedEmail) {
-        await writeAuditEntry(c, statusCode, authenticatedEmail);
-      }
+    // Hono turns a throw anywhere below into the error boundary's response before control returns here, so the status read
+    // after `next()` is the one the caller saw, errors included.
+    await next();
+    const authenticatedEmail: string | undefined = c.get('AuthenticatedUserEmailAddress');
+    if (c.res.status !== 401 || authenticatedEmail) {
+      await writeAuditEntry(c, c.res.status, authenticatedEmail);
     }
   };
 }
@@ -44,7 +38,9 @@ async function writeAuditEntry(c: ApiContext, statusCode: number, authenticatedE
   }
 }
 
-/** The audit row carries the account id when there is one; an unresolvable account is recorded without it. */
+/*
+ * The audit row carries the account id when there is one; an unresolvable account is recorded without it.
+ */
 async function resolveUserIdBestEffort(c: ApiContext, email: string): Promise<string | null> {
   try {
     return await getRequestScope(c).get(Tokens.UserIdentityService).resolveUserId(email);

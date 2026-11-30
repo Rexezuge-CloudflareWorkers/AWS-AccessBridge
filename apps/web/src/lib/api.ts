@@ -17,12 +17,18 @@ import { tokenContract, userContract } from '@aws-access-bridge/contracts';
  */
 function createClients(fetchFn: FetchFn): {
   apiClient: ApiClient;
-  api: { user: ReturnType<typeof createContractClient<typeof userContract>>; tokens: ReturnType<typeof createContractClient<typeof tokenContract>> };
+  api: {
+    user: ReturnType<typeof createContractClient<typeof userContract>>;
+    tokens: ReturnType<typeof createContractClient<typeof tokenContract>>;
+  };
 } {
   const client = createApiClient(fetchFn, { credentials: 'same-origin' });
   return {
     apiClient: client,
-    api: { user: createContractClient(userContract, { apiClient: client }), tokens: createContractClient(tokenContract, { apiClient: client }) },
+    api: {
+      user: createContractClient(userContract, { apiClient: client }),
+      tokens: createContractClient(tokenContract, { apiClient: client }),
+    },
   };
 }
 
