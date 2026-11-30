@@ -29,6 +29,14 @@
  * kit on purpose: which key names mean "secret" is a property of this repository's
  * data model, and a kit that guesses across nine repos' vocabularies would redact
  * diagnostic fields and train everyone to ignore the markers.
+ *
+ * ### Composed with the kit's redactor
+ *
+ * Since `@rexezuge/runtime` 1.19 the kit's default sink redacts too (key names, `Bearer` and `token=` shapes, `sk-` keys,
+ * depth and size caps). This module's redaction is stricter in two ways the kit's is not — an `Error` is reduced to its
+ * message and the deny-list carries this repository's vocabulary — so it stays, and runs first. The sink it hands the
+ * kit is then wrapped in the kit's `redactingSink`, so a line is scrubbed by both and a shape only one of them knows
+ * (`Bearer …`) cannot reach the log tail.
  */
 
 // Deep path, never the `@rexezuge/runtime` barrel: the barrel re-exports the
@@ -38,6 +46,7 @@
 // global setup — inherits a Workers-only import it cannot resolve.
 import { consoleSink, createLogger as createKitLogger } from '@rexezuge/runtime/logger';
 import type { LogLevel, LogSink } from '@rexezuge/runtime/logger';
+import { redactingSink as kitRedactingSink } from '@rexezuge/runtime/redactingSink';
 
 interface LogFields {
   [key: string]: unknown;
@@ -217,6 +226,14 @@ function redactingSink(level: LogLevel, message: string, args: readonly unknown[
 }
 
 /**
+ * The sink production uses: this repository's line format, behind the kit's redactor.
+ *
+ * The kit's pass is a second line of defence, not a replacement for the one in `createLogger`: it also covers anything
+ * handed to the sink without passing through that closure.
+ */
+const defaultLogSink: LogSink = kitRedactingSink(redactingSink);
+
+/**
  * Build a logger, optionally bound to fixed context.
  *
  * The bound context is merged *under* per-call fields so a call site can override a
@@ -225,9 +242,9 @@ function redactingSink(level: LogLevel, message: string, args: readonly unknown[
  *
  * `sink` is the kit's own `LogSink` port, and it exists so a suite can assert what
  * would have been written without a console spy standing in for the log tail. It
- * defaults to {@link redactingSink}, which is the only sink production ever uses.
+ * defaults to {@link defaultLogSink}, which is the only sink production ever uses.
  */
-function createLogger(context: LogFields = {}, sink: LogSink = redactingSink): Logger {
+function createLogger(context: LogFields = {}, sink: LogSink = defaultLogSink): Logger {
   // The kit's logger, given this repository's redaction as its sink. Level
   // resolution and the prefix are the kit's; the deny-list is ours.
   const emit = createKitLogger(undefined, undefined, undefined, sink);
@@ -255,5 +272,5 @@ function createLogger(context: LogFields = {}, sink: LogSink = redactingSink): L
  */
 const log: Logger = createLogger();
 
-export { createLogger, isSecretKey, log, redactFields, redactMessage, redactValue, REDACTED };
+export { createLogger, defaultLogSink, isSecretKey, log, redactFields, redactMessage, redactValue, REDACTED };
 export type { LogFields, Logger };
