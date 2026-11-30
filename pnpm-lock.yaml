@@ -155,12 +155,18 @@ importers:
       '@aws-access-bridge/background':
         specifier: workspace:*
         version: link:../background
+      '@aws-access-bridge/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@aws-access-bridge/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@rexezuge/contracts':
         specifier: 'catalog:'
         version: 1.18.1(zod@4.6.7)
+      '@rexezuge/d1':
+        specifier: 'catalog:'
+        version: 1.18.1
       '@rexezuge/errors':
         specifier: 'catalog:'
         version: 1.18.1
@@ -204,6 +210,9 @@ importers:
       '@aws-access-bridge/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@rexezuge/d1':
+        specifier: 'catalog:'
+        version: 1.18.1
       '@rexezuge/errors':
         specifier: 'catalog:'
         version: 1.18.1
@@ -229,6 +238,9 @@ importers:
       '@aws-access-bridge/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@rexezuge/errors':
+        specifier: 'catalog:'
+        version: 1.18.1
       '@rexezuge/web':
         specifier: 'catalog:'
         version: 1.18.1(i18next@27.2.2(typescript@6.0.3))(lucide-react@1.78.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@17.1.13(i18next@27.2.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(zod@4.6.7)

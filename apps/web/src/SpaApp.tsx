@@ -5,12 +5,12 @@ import AdminPage from './components/AdminPage';
 import CostDashboard from './components/CostDashboard';
 import ResourceInventory from './components/ResourceInventory';
 import SpaNavbar from './components/SpaNavbar';
-import Unauthorized from './components/Unauthorized';
-import { Spinner } from '@rexezuge/web';
-import { Pagination } from '@rexezuge/web';
+import { Pagination, useSpaLanguage } from '@rexezuge/web';
+import { LocalizedCurrentUserGate } from '@rexezuge/web/i18n';
 import { useAuth } from './hooks/useAuth';
 import { useRouter, type View } from './hooks/useRouter';
-import { useSpaLanguage } from './hooks/useSpaLanguage';
+import { spaI18n } from './i18n';
+import { updatePreferredLanguage } from './services/authService';
 import { useToast } from './hooks/useToast';
 import { pageRange, totalPages } from './lib/pagination';
 import { readStoredInt } from './lib/storage';
@@ -21,9 +21,36 @@ const DEFAULT_PAGE_SIZE = 10;
 
 export default function SpaApp() {
   const { t } = useTranslation();
-  const { isAuthorized, isSuperAdmin, isDemoMode, userEmail, user, loadError, reloadUser } = useAuth();
+  const { isSuperAdmin, isDemoMode, userEmail, user, state } = useAuth();
   const { message: toastMessage, showMessage, dismiss: dismissToast } = useToast();
-  const { language, languageStatus, languagePending, handleLanguageChange } = useSpaLanguage({ user, reloadUser, showMessage });
+  const {
+    language,
+    status: languageStatus,
+    pending: languagePending,
+    changeLanguage,
+  } = useSpaLanguage({
+    preferred: user?.preferredLanguage,
+    supported: spaI18n.supported,
+    storageKey: spaI18n.storageKey,
+    runtime: spaI18n,
+    persist: async (tag: string): Promise<void> => {
+      await updatePreferredLanguage(tag);
+      state.reload();
+    },
+  });
+
+  useEffect(() => {
+    if (languageStatus === 'error') showMessage('error', t('nav.languageLoadFailed', 'Unable To Load Language.'));
+  }, [languageStatus, showMessage, t]);
+
+  const handleLanguageChange = useCallback(
+    (tag: string) => {
+      void changeLanguage(tag).then((saved) => {
+        if (!saved) showMessage('error', t('nav.languageSaveFailed', 'Unable To Save Language.'));
+      });
+    },
+    [changeLanguage, showMessage, t],
+  );
   const { currentView, adminTab, navigateTo } = useRouter();
   const [showHidden, setShowHidden] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -68,21 +95,8 @@ export default function SpaApp() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [filterOpen]);
 
-  if (isAuthorized === null) {
-    return (
-      <div className="bg-gray-900 min-h-screen text-white flex items-center justify-center">
-        <div className="text-center">
-          <Spinner size={48} label={t('nav.loading', 'Loading...')} />
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthorized) {
-    return <Unauthorized reason={loadError} />;
-  }
-
   return (
+    <LocalizedCurrentUserGate state={state}>
     <div className="bg-gray-900 min-h-screen text-white">
       {toastMessage && (
         <div className="text-center py-2 font-semibold text-sm sticky top-0 z-50 shadow-md bg-red-600 text-white">
@@ -249,5 +263,6 @@ export default function SpaApp() {
         </div>
       </div>
     </div>
+    </LocalizedCurrentUserGate>
   );
 }

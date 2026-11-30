@@ -1,6 +1,6 @@
+import { isD1DailyLimitError, openSession, readBookmark, withBookmark } from '@rexezuge/d1';
+import { createApiApp } from '@rexezuge/http/hono';
 import { AbstractEntrypointWorker } from '@rexezuge/runtime';
-import { fromHono, HonoOpenAPIRouterType } from 'chanfana';
-import { Hono } from 'hono';
 import {
   FavoriteAccountRoute,
   UnfavoriteAccountRoute,
@@ -10,8 +10,6 @@ import {
   FederateRoute,
   ListAssumablesRoute,
   SearchAccountsRoute,
-  GetCurrentUserRoute,
-  UpdateCurrentUserRoute,
   GrantAccessRoute,
   RevokeAccessRoute,
   SetAccountNicknameRoute,
@@ -22,9 +20,6 @@ import {
   UnhideRoleRoute,
   SetRoleConfigRoute,
   DeleteRoleConfigRoute,
-  CreateTokenRoute,
-  ListTokensRoute,
-  DeleteTokenRoute,
   ValidateCredentialsRoute,
   TestCredentialChainRoute,
   ListAccountRolesRoute,
@@ -52,217 +47,189 @@ import {
   CleanupOrphanedDataRoute,
   ListTaskRunsRoute,
 } from '@/endpoints';
-import { MiddlewareHandlers } from '@/middleware';
+import { activityAudit, apiAuthentication, hmacValidation, userAuthentication } from '@/middleware';
+import { registerUserRoutes as registerContractRoutes } from '@/routes/userRoutes';
+import type { ApiApp } from '@/types';
 import { SPA_HTML } from '@/generated/spa-shell';
-import { DURABLE_OBJECT_NAMESPACE_GLOBAL, DURABLE_OBJECT_CRON_TASKS_RUN_URL } from '@aws-access-bridge/backend-runtime/constants/do';
-
 import { log } from '@aws-access-bridge/shared/utils/Logger';
-type AppRouter = HonoOpenAPIRouterType<{
-  Bindings: Env;
-  Variables: { AuthenticatedUserEmailAddress: string; AuthenticatedUserId?: string };
-}>;
 
+/**
+ * The deployed Worker: the HTTP API, the embedded SPA shell, and the cron entry that forwards to the cron Durable Object.
+ *
+ * `createApiApp` owns the middleware order (request id and logger, security headers, hardening, D1 bookmarks, IP limits,
+ * `beforeAuth`, auth, `afterAuth`, routes) and the error envelope. What is this repository's is below: which surfaces
+ * authenticate how, the internal HMAC check, the audit trail, and the route table.
+ */
 class AccessBridgeWorker extends AbstractEntrypointWorker {
-  protected readonly app: AppRouter;
+  protected readonly app: ApiApp;
 
   constructor() {
     super();
+    this.app = createApiApp<Env>({
+      logger: () => log,
+      // Only the human surface honours `x-d1-bookmark`; the programmatic one opens a fresh unconstrained session below,
+      // as every request did before bookmarks, so a caller cannot steer replica choice through a header on `/api/*`.
+      d1: { binding: 'ACCESS_BRIDGE_DB', bookmarks: { openSession, readBookmark, withBookmark }, paths: ['/user/*'] },
+      errors: {
+        dailyLimit: isD1DailyLimitError,
+        reportUnhandled: (error, context) => {
+          log.error(`Responding with a ${String(context.status)} (${context.route})`, { error });
+        },
+      },
+      docs: { info: { title: 'AWS Access Bridge API', version: '2' } },
+      // Cloudflare Access protects the human surface (`/user/*`) only. The programmatic surface (`/api/*`) authenticates
+      // with a Bearer personal access token (or an HMAC-signed internal call) and must stay outside Access.
+      auth: { '/user/*': userAuthentication(), '/api/*': apiAuthentication() },
+      hooks: {
+        beforeAuth: [
+          {
+            path: '/api/*',
+            handler: async (c, next) => {
+              c.env = { ...c.env, ACCESS_BRIDGE_DB: openSession(c.env.ACCESS_BRIDGE_DB, null) as unknown as D1Database };
+              await next();
+            },
+          },
+          // Any request claiming to be internal is signature-checked before anything trusts its headers.
+          { path: '*', handler: hmacValidation() },
+          { path: '/user/*', handler: activityAudit() },
+          { path: '/api/*', handler: activityAudit() },
+        ],
+      },
+      // The credential endpoints are the surface worth defending: the native binding (120/60s per client address) runs
+      // before authentication, so the PAT lookup is not a database spend an anonymous caller controls. Absent binding
+      // (local development): the kit's in-isolate limiter answers with the same budget.
+      rateLimits: [
+        { path: '/api/*', keyPrefix: 'api-auth', windowMs: 60_000, max: 120, key: 'ip', binding: (env) => env.AUTH_RATE_LIMITER },
+      ],
+      routes: (app, { hono }) => {
+        // Canonical app entry is /user/ (protected by Cloudflare Access): navigating here triggers the Zero Trust login
+        // flow when the user has no valid session.
+        app.get('/', (c) => c.redirect('/user/'));
+        app.get('/user', (c) => c.redirect('/user/' + new URL(c.req.url).search));
+        // Legacy page routes (pre-/user/ canonical) redirect to preserve bookmarks. Pages live under /user/app/* so they
+        // never collide with /user/* JSON API routes (e.g. GET /user/resources, GET /user/admin/teams).
+        app.get('/costs', (c) => c.redirect('/user/app/costs' + new URL(c.req.url).search));
+        app.get('/resources', (c) => c.redirect('/user/app/resources' + new URL(c.req.url).search));
+        app.get('/admin', (c) => c.redirect('/user/app/admin' + new URL(c.req.url).search));
+        app.get('/admin/*', (c) =>
+          c.redirect('/user/app/admin/' + new URL(c.req.url).pathname.slice('/admin/'.length) + new URL(c.req.url).search),
+        );
 
-    const app: Hono<{
-      Bindings: Env;
-      Variables: { AuthenticatedUserEmailAddress: string; AuthenticatedUserId?: string };
-    }> = new Hono<{
-      Bindings: Env;
-      Variables: { AuthenticatedUserEmailAddress: string; AuthenticatedUserId?: string };
-    }>();
+        registerContractRoutes(app);
+        this.registerRoutes(app);
 
-    // Canonical app entry is /user/ (protected by Cloudflare Access).
-    // Navigating here triggers the Zero Trust login flow when the user has
-    // no valid session (mirrors Otter MailOtterWorker).
-    app.get('/', (c) => c.redirect('/user/'));
-    app.get('/user', (c) => c.redirect('/user/' + new URL(c.req.url).search));
-    // Legacy page routes (pre-/user/ canonical) redirect to preserve bookmarks.
-    // Pages live under /user/app/* so they never collide with /user/* JSON
-    // API routes (e.g. GET /user/resources, GET /user/admin/teams).
-    app.get('/costs', (c) => c.redirect('/user/app/costs' + new URL(c.req.url).search));
-    app.get('/resources', (c) => c.redirect('/user/app/resources' + new URL(c.req.url).search));
-    app.get('/admin', (c) => c.redirect('/user/app/admin' + new URL(c.req.url).search));
-    app.get('/admin/*', (c) =>
-      c.redirect('/user/app/admin/' + new URL(c.req.url).pathname.slice('/admin/'.length) + new URL(c.req.url).search),
-    );
-
-    // Middleware Handlers
-    // Cloudflare Access protects the human surface (/user/*) only.
-    // The programmatic surface (/api/*) authenticates via Bearer PAT
-    // (or HMAC-signed internal calls) and must stay outside Access.
-    app.use('*', MiddlewareHandlers.hmacValidation());
-    // Every response on both surfaces carries AWS credentials, a session token, a
-    // 15-minute pre-authenticated console URL, or account and audit data. Without
-    // this an intermediary or the browser back/forward cache could replay them
-    // after the request that produced them.
-    //
-    // Registered FIRST so it wraps the rest of the chain: it awaits `next()` and
-    // then sets the header, so a handler that returns without calling `next()` —
-    // an authentication failure, which returns its JSON directly — would
-    // otherwise never reach it.
-    app.use('/user/*', MiddlewareHandlers.noStore());
-    app.use('/api/*', MiddlewareHandlers.noStore());
-    app.use('/user/*', MiddlewareHandlers.activityAudit());
-    app.use('/api/*', MiddlewareHandlers.activityAudit());
-    app.use('/user/*', MiddlewareHandlers.csrfProtection());
-    app.use('/api/*', MiddlewareHandlers.rateLimit());
-    app.use('/user/*', MiddlewareHandlers.userAuthentication());
-    app.use('/api/*', MiddlewareHandlers.apiAuthentication());
-
-    const openapi: AppRouter = fromHono(app, {
-      docs_url: '/docs',
+        // SPA catch-all: the embedded index.html for the protected /user/ page routes only. API surfaces match a registered
+        // route or answer 401/403 in the auth middleware first and never fall through to HTML; everything else is a 404.
+        // `assets` is declared with `run_worker_first` unset, so `/assets/*` is served by the asset router before this runs.
+        hono.get('*', (c) => (new URL(c.req.url).pathname.startsWith('/user/') ? c.html(SPA_HTML) : c.notFound()));
+      },
     });
-
-    this.registerUserRoutes(openapi);
-    this.registerApiRoutes(openapi);
-
-    // SPA catch-all: serve embedded index.html for the protected /user/ page
-    // routes only (mirrors Otter). API surfaces (/user/* JSON, /api/* JSON)
-    // match registered routes or 401/403 in auth middleware first and never fall
-    // through to HTML; everything else returns 404. Unconditional — `assets` is
-    // declared with `run_worker_first` unset, so `/assets/*` is served by the
-    // asset router before this handler ever runs, and the catch-all is not
-    // intercepting it.
-    app.get('*', (c) => {
-      const path: string = new URL(c.req.url).pathname;
-      return path.startsWith('/user/') ? c.html(SPA_HTML) : c.notFound();
-    });
-
-    this.app = openapi;
   }
 
-  private registerUserRoutes(openapi: AppRouter): void {
-    this.registerAwsRoutes(openapi);
-    this.registerUserAccountRoutes(openapi);
-    this.registerAdminAccountRoutes(openapi);
-    this.registerCostRoutes(openapi);
-    this.registerResourceRoutes(openapi);
-    this.registerTeamRoutes(openapi);
-    this.registerMaintenanceRoutes(openapi);
+  private registerRoutes(app: ApiApp): void {
+    this.registerUserRoutes(app);
+    this.registerApiRoutes(app);
   }
 
-  private registerAwsRoutes(openapi: AppRouter): void {
+  private registerUserRoutes(app: ApiApp): void {
+    this.registerAwsRoutes(app);
+    this.registerUserAccountRoutes(app);
+    this.registerAdminAccountRoutes(app);
+    this.registerCostRoutes(app);
+    this.registerResourceRoutes(app);
+    this.registerTeamRoutes(app);
+    this.registerMaintenanceRoutes(app);
+  }
+
+  private registerAwsRoutes(app: ApiApp): void {
     // AWS operations (browser flows, Cloudflare Access)
-    openapi.post('/user/aws/console', GenerateConsoleUrlRoute);
-    openapi.post('/user/aws/assume-role', AssumeRoleRoute);
-    openapi.get('/user/aws/federate', FederateRoute);
+    app.post('/user/aws/console', GenerateConsoleUrlRoute);
+    app.post('/user/aws/assume-role', AssumeRoleRoute);
+    app.get('/user/aws/federate', FederateRoute);
   }
 
-  private registerUserAccountRoutes(openapi: AppRouter): void {
+  private registerUserAccountRoutes(app: ApiApp): void {
     // User operations
-    openapi.get('/user/assumables', ListAssumablesRoute);
-    openapi.get('/user/assumables/search', SearchAccountsRoute);
-    openapi.get('/user/me', GetCurrentUserRoute);
-    openapi.put('/user/me', UpdateCurrentUserRoute);
-    openapi.post('/user/favorites', FavoriteAccountRoute);
-    openapi.delete('/user/favorites', UnfavoriteAccountRoute);
-    openapi.post('/user/assumable/hidden', HideRoleRoute);
-    openapi.delete('/user/assumable/hidden', UnhideRoleRoute);
-    openapi.post('/user/tokens', CreateTokenRoute);
-    openapi.delete('/user/tokens', DeleteTokenRoute);
-    openapi.get('/user/tokens', ListTokensRoute);
+    app.get('/user/assumables', ListAssumablesRoute);
+    app.get('/user/assumables/search', SearchAccountsRoute);
+    app.post('/user/favorites', FavoriteAccountRoute);
+    app.delete('/user/favorites', UnfavoriteAccountRoute);
+    app.post('/user/assumable/hidden', HideRoleRoute);
+    app.delete('/user/assumable/hidden', UnhideRoleRoute);
   }
 
-  private registerAdminAccountRoutes(openapi: AppRouter): void {
+  private registerAdminAccountRoutes(app: ApiApp): void {
     // Admin operations
-    openapi.post('/user/admin/credentials', StoreCredentialRoute);
-    openapi.post('/user/admin/credentials/relationship', StoreCredentialRelationshipRoute);
-    openapi.delete('/user/admin/credentials/relationship', RemoveCredentialRelationshipRoute);
-    openapi.post('/user/admin/access', GrantAccessRoute);
-    openapi.delete('/user/admin/access', RevokeAccessRoute);
-    openapi.put('/user/admin/account/nickname', SetAccountNicknameRoute);
-    openapi.delete('/user/admin/account/nickname', RemoveAccountNicknameRoute);
-    openapi.put('/user/admin/role/config', SetRoleConfigRoute);
-    openapi.delete('/user/admin/role/config', DeleteRoleConfigRoute);
-    openapi.post('/user/admin/credentials/validate', ValidateCredentialsRoute);
-    openapi.post('/user/admin/credentials/test-chain', TestCredentialChainRoute);
-    openapi.post('/user/admin/account/roles', ListAccountRolesRoute);
-    openapi.get('/user/admin/audit-logs', ListAuditLogsRoute);
+    app.post('/user/admin/credentials', StoreCredentialRoute);
+    app.post('/user/admin/credentials/relationship', StoreCredentialRelationshipRoute);
+    app.delete('/user/admin/credentials/relationship', RemoveCredentialRelationshipRoute);
+    app.post('/user/admin/access', GrantAccessRoute);
+    app.delete('/user/admin/access', RevokeAccessRoute);
+    app.put('/user/admin/account/nickname', SetAccountNicknameRoute);
+    app.delete('/user/admin/account/nickname', RemoveAccountNicknameRoute);
+    app.put('/user/admin/role/config', SetRoleConfigRoute);
+    app.delete('/user/admin/role/config', DeleteRoleConfigRoute);
+    app.post('/user/admin/credentials/validate', ValidateCredentialsRoute);
+    app.post('/user/admin/credentials/test-chain', TestCredentialChainRoute);
+    app.post('/user/admin/account/roles', ListAccountRolesRoute);
+    app.get('/user/admin/audit-logs', ListAuditLogsRoute);
   }
 
-  private registerCostRoutes(openapi: AppRouter): void {
+  private registerCostRoutes(app: ApiApp): void {
     // Cost operations
-    openapi.get('/user/costs/summary', GetCostSummaryRoute);
-    openapi.get('/user/costs/account', GetAccountCostRoute);
-    openapi.get('/user/costs/trends', GetCostTrendsRoute);
-    openapi.post('/user/admin/costs/alerts', CreateSpendAlertRoute);
-    openapi.delete('/user/admin/costs/alerts', DeleteSpendAlertRoute);
-    openapi.post('/user/admin/collection/config', EnableDataCollectionRoute);
-    openapi.delete('/user/admin/collection/config', DisableDataCollectionRoute);
+    app.get('/user/costs/summary', GetCostSummaryRoute);
+    app.get('/user/costs/account', GetAccountCostRoute);
+    app.get('/user/costs/trends', GetCostTrendsRoute);
+    app.post('/user/admin/costs/alerts', CreateSpendAlertRoute);
+    app.delete('/user/admin/costs/alerts', DeleteSpendAlertRoute);
+    app.post('/user/admin/collection/config', EnableDataCollectionRoute);
+    app.delete('/user/admin/collection/config', DisableDataCollectionRoute);
   }
 
-  private registerResourceRoutes(openapi: AppRouter): void {
+  private registerResourceRoutes(app: ApiApp): void {
     // Resource operations
-    openapi.get('/user/resources', ListResourcesRoute);
-    openapi.get('/user/resources/summary', GetResourceSummaryRoute);
+    app.get('/user/resources', ListResourcesRoute);
+    app.get('/user/resources/summary', GetResourceSummaryRoute);
   }
 
-  private registerTeamRoutes(openapi: AppRouter): void {
+  private registerTeamRoutes(app: ApiApp): void {
     // Team operations
-    openapi.post('/user/admin/team', CreateTeamRoute);
-    openapi.delete('/user/admin/team', DeleteTeamRoute);
-    openapi.get('/user/admin/teams', ListTeamsRoute);
-    openapi.put('/user/admin/team/name', UpdateTeamNameRoute);
-    openapi.post('/user/admin/team/member', AddTeamMemberRoute);
-    openapi.delete('/user/admin/team/member', RemoveTeamMemberRoute);
-    openapi.get('/user/admin/team/members', ListTeamMembersRoute);
-    openapi.put('/user/admin/team/member/role', UpdateTeamMemberRoleRoute);
-    openapi.post('/user/admin/team/account', AddTeamAccountRoute);
-    openapi.delete('/user/admin/team/account', RemoveTeamAccountRoute);
-    openapi.get('/user/admin/team/accounts', ListTeamAccountsRoute);
+    app.post('/user/admin/team', CreateTeamRoute);
+    app.delete('/user/admin/team', DeleteTeamRoute);
+    app.get('/user/admin/teams', ListTeamsRoute);
+    app.put('/user/admin/team/name', UpdateTeamNameRoute);
+    app.post('/user/admin/team/member', AddTeamMemberRoute);
+    app.delete('/user/admin/team/member', RemoveTeamMemberRoute);
+    app.get('/user/admin/team/members', ListTeamMembersRoute);
+    app.put('/user/admin/team/member/role', UpdateTeamMemberRoleRoute);
+    app.post('/user/admin/team/account', AddTeamAccountRoute);
+    app.delete('/user/admin/team/account', RemoveTeamAccountRoute);
+    app.get('/user/admin/team/accounts', ListTeamAccountsRoute);
   }
 
-  private registerMaintenanceRoutes(openapi: AppRouter): void {
+  private registerMaintenanceRoutes(app: ApiApp): void {
     // Maintenance operations
-    openapi.post('/user/admin/maintenance/cleanup-orphaned', CleanupOrphanedDataRoute);
-    openapi.get('/user/admin/maintenance/task-runs', ListTaskRunsRoute);
+    app.post('/user/admin/maintenance/cleanup-orphaned', CleanupOrphanedDataRoute);
+    app.get('/user/admin/maintenance/task-runs', ListTaskRunsRoute);
   }
 
-  private registerApiRoutes(openapi: AppRouter): void {
+  private registerApiRoutes(app: ApiApp): void {
     // Programmatic API (Bearer PAT or HMAC-signed internal calls, never Cloudflare Access).
-    openapi.post('/api/aws/console', GenerateConsoleUrlRoute);
-    openapi.post('/api/aws/assume-role', AssumeRoleRoute);
-    openapi.get('/api/aws/federate', FederateRoute);
+    app.post('/api/aws/console', GenerateConsoleUrlRoute);
+    app.post('/api/aws/assume-role', AssumeRoleRoute);
+    app.get('/api/aws/federate', FederateRoute);
   }
 
-  protected async onRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return this.app.fetch(request, env, ctx);
+  protected onRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return Promise.resolve(this.app.fetch(request, env, ctx));
   }
 
-  protected onScheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    const cronTasksId: DurableObjectId = env.CRON_TASKS.idFromName(DURABLE_OBJECT_NAMESPACE_GLOBAL);
-    const cronTasksStub = env.CRON_TASKS.get(cronTasksId);
-    const cronTasksRequest: Request = new Request(DURABLE_OBJECT_CRON_TASKS_RUN_URL, {
-      method: 'POST',
-      body: JSON.stringify({
-        cron: event.cron,
-        scheduledTime: event.scheduledTime,
-      }),
-    });
-
-    ctx.waitUntil(
-      cronTasksStub
-        .fetch(cronTasksRequest)
-        .then(async (response: Response): Promise<void> => {
-          if (response.status === 202) {
-            // A skipped tick is not an error, but a guard stuck on `already_running`
-            // for many consecutive ticks means the previous run wedged — that must
-            // be visible in logs rather than silent.
-            log.warn('CronTasksWorker skipped this tick (already running)', { status: response.status });
-          } else if (!response.ok) {
-            log.error('CronTasksWorker returned an error response', { body: await response.text(), status: response.status });
-          }
-        })
-        .catch((err: unknown): void => {
-          log.error('Failed to invoke CronTasksWorker:', { error: err });
-        }),
-    );
-    return Promise.resolve();
+  /**
+   * The cron tick goes to the cron Durable Object through the kit's dispatcher (`global` instance, `POST /run`); a skipped
+   * tick (202) is logged as a warning there, so a wedged run shows up.
+   */
+  protected override cronTasksNamespace(env: Env): DurableObjectNamespace {
+    return env.CRON_TASKS;
   }
 }
 

@@ -1,4 +1,4 @@
-import { apiRequest } from '../lib/api';
+import { api } from '../lib/api';
 
 interface CurrentUser {
   email?: string;
@@ -8,11 +8,11 @@ interface CurrentUser {
 }
 
 async function loadCurrentUser(): Promise<CurrentUser> {
-  return apiRequest<CurrentUser>('/user/me');
+  return api.user.getCurrentUser();
 }
 
 async function updatePreferredLanguage(preferredLanguage: string | null): Promise<void> {
-  await apiRequest<void>('/user/me', { method: 'PUT', body: { preferredLanguage } });
+  await api.user.updateCurrentUser({ body: { preferredLanguage } });
 }
 
 export type { CurrentUser };

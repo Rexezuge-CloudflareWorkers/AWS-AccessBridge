@@ -11,6 +11,7 @@
   "dependencies": {
     "@aws-access-bridge/contracts": "workspace:*",
     "@aws-access-bridge/shared": "workspace:*",
+    "@rexezuge/errors": "catalog:",
     "@rexezuge/web": "catalog:",
     "i18next": "^27.2.2",
     "lucide-react": "^1.70.0",

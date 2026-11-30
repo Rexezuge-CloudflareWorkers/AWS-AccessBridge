@@ -14,7 +14,6 @@ import { IamService } from '../aws/iam/IamService';
 import { StsService } from '../aws/sts/StsService';
 import { InjectableCollectorRegistry } from '../aws/collectors/InjectableCollectorRegistry';
 import { AuditService } from '../audit/AuditService';
-import { AccessAuthService } from '../auth/AccessAuthService';
 import { TokenService } from '../auth/TokenService';
 import { CostService } from '../cost/CostService';
 import { CredentialChainService } from '../credential/CredentialChainService';
@@ -105,7 +104,6 @@ function createRequestScope(env: RequestScopeEnvShape): Container {
   scope.bind(Tokens.MaintenanceService, () => new MaintenanceService(env));
   scope.bind(Tokens.AuditService, () => new AuditService(env));
   scope.bind(Tokens.TokenService, () => new TokenService(env, identity));
-  scope.bind(Tokens.AccessAuthService, () => new AccessAuthService(env));
 
   // The replay-seen-set comes from the same root as the services: the ttl
   // outlives the handler's request window, so a signature cannot age out while

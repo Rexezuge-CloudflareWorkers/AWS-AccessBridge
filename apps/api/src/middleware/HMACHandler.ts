@@ -1,4 +1,5 @@
-import { Context, Next } from 'hono';
+import type { Next } from 'hono';
+import type { ApiContext } from './types';
 import {
   HMAC_HANDLER_ERROR_MISSING_AUTHENTICATION_HEADERS,
   HMAC_HANDLER_ERROR_REQUEST_OUTSIDE_TIME_WINDOW,
@@ -24,7 +25,7 @@ class HMACHandler {
    *   without standing up KV.
    */
   public static async validateInternalRequest(
-    c: Context<{ Bindings: Env }>,
+    c: ApiContext,
     next: Next,
     clock?: Clock,
     replayGuard?: ReplayGuard,
