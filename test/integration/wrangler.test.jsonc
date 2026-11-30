@@ -31,7 +31,7 @@
     {
       "binding": "INTERNAL_REQUEST_HMAC_SECRET",
       "store_id": "00000000-0000-0000-0000-000000000000",
-      "secret_name": "test-internal-request-hmac-secret",
+      "secret_name": "test-internal-request-signing-secret",
     },
   ],
   "vars": {
