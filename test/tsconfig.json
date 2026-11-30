@@ -25,6 +25,7 @@
     "paths": {
       "@/*": ["../apps/api/src/*"],
       "@aws-access-bridge/background": ["../apps/background/src"],
+      "@aws-access-bridge/contracts": ["../packages/contracts/src"],
       "@aws-access-bridge/background/*": ["../apps/background/src/*"],
       "@aws-access-bridge/backend-data": ["../packages/backend-data/src"],
       "@aws-access-bridge/backend-data/*": ["../packages/backend-data/src/*"],

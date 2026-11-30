@@ -28,7 +28,7 @@ const BILLED_INDEX_ENTRIES: Readonly<Record<string, number>> = {
   assumable_roles: 4,
   audit_logs: 6,
   aws_accounts: 1,
-  background_task_runs: 2,
+  background_task_runs: 4,
   cost_data: 3,
   credential_cache_config: 2,
   credentials: 2,

@@ -2,7 +2,7 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { applyMigrations } from '../helpers/migrations';
 import { CredentialsDAO } from '@aws-access-bridge/backend-data/dao/CredentialsDAO';
-import { encryptData } from '@aws-access-bridge/backend-data/crypto/aes-gcm';
+import { encryptData } from '../../helpers/aes';
 
 const MASTER_KEY = 'dGVzdC1tYXN0ZXIta2V5LWJhc2U2NC1lbmNvZGVkZWI=';
 const BASE_ARN = 'arn:aws:iam::123456789012:user/base';

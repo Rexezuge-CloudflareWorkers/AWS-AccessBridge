@@ -50,7 +50,6 @@ describe('createRequestScope', () => {
       Tokens.MaintenanceService,
       Tokens.AuditService,
       Tokens.TokenService,
-      Tokens.AccessAuthService,
     ];
     for (const token of registry) {
       expect(scope.get(token)).toBeTruthy();

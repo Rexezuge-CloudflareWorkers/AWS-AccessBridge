@@ -82,6 +82,10 @@ class AccessBridgeWorker extends AbstractEntrypointWorker {
       auth: { '/user/*': userAuthentication(), '/api/*': apiAuthentication() },
       hooks: {
         beforeAuth: [
+          // `/user` (no slash) is matched by the `/user/*` auth surface; the redirect has to answer before it, as it did
+          // when the route was registered ahead of the auth middleware, because it is what sends a signed-out browser to
+          // `/user/` and so into the Zero Trust login flow.
+          { path: '/user', handler: (c, next) => (c.req.method === 'GET' ? c.redirect('/user/' + new URL(c.req.url).search) : next()) },
           {
             path: '/api/*',
             handler: async (c, next) => {
@@ -105,7 +109,6 @@ class AccessBridgeWorker extends AbstractEntrypointWorker {
         // Canonical app entry is /user/ (protected by Cloudflare Access): navigating here triggers the Zero Trust login
         // flow when the user has no valid session.
         app.get('/', (c) => c.redirect('/user/'));
-        app.get('/user', (c) => c.redirect('/user/' + new URL(c.req.url).search));
         // Legacy page routes (pre-/user/ canonical) redirect to preserve bookmarks. Pages live under /user/app/* so they
         // never collide with /user/* JSON API routes (e.g. GET /user/resources, GET /user/admin/teams).
         app.get('/costs', (c) => c.redirect('/user/app/costs' + new URL(c.req.url).search));

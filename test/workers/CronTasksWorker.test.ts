@@ -25,16 +25,19 @@ vi.mock('@aws-access-bridge/background/scheduled', () => {
     ResourceInventoryCollectionTask: class {
       handle = taskSpies.resourceInventoryCollection;
     },
-    tasksForPhase: (phase: number): Array<{ handle: (...args: unknown[]) => Promise<void> }> => {
-      if (phase === 1) {
-        return [{ handle: taskSpies.credentialCacheRefresh as (...args: unknown[]) => Promise<void> }];
-      }
-      return [
-        { handle: taskSpies.auditLogCleanup as (...args: unknown[]) => Promise<void> },
-        { handle: taskSpies.costDataCollection as (...args: unknown[]) => Promise<void> },
-        { handle: taskSpies.resourceInventoryCollection as (...args: unknown[]) => Promise<void> },
-      ];
-    },
+    createTaskRegistry: () => ({
+      phases: (): number[] => [1, 2],
+      tasksForPhase: (phase: number): Array<{ handle: (...args: unknown[]) => Promise<void> }> => {
+        if (phase === 1) {
+          return [{ handle: taskSpies.credentialCacheRefresh as (...args: unknown[]) => Promise<void> }];
+        }
+        return [
+          { handle: taskSpies.auditLogCleanup as (...args: unknown[]) => Promise<void> },
+          { handle: taskSpies.costDataCollection as (...args: unknown[]) => Promise<void> },
+          { handle: taskSpies.resourceInventoryCollection as (...args: unknown[]) => Promise<void> },
+        ];
+      },
+    }),
   };
 });
 

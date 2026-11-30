@@ -129,7 +129,7 @@ describe('AuditLogDAO', () => {
 
   it('deletes batches with a limit and returns the count', async () => {
     const dao = new AuditLogDAO(mockDb);
-    await expect(dao.deleteOlderThanBatch(100, 500)).resolves.toBe(1);
+    await expect(dao.deleteOlderThan(100, 500)).resolves.toBe(1);
     expect(mockDb.prepare).toHaveBeenCalledWith(expect.stringContaining('LIMIT ?'));
   });
 });

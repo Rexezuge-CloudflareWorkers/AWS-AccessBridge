@@ -7,18 +7,25 @@ import { CleanupOrphanedDataRoute } from '@/endpoints/user/admin/maintenance/cle
 import { ListTaskRunsRoute } from '@/endpoints/user/admin/maintenance/task-runs/GET';
 import { SpendAlertDAO } from '@aws-access-bridge/backend-data/dao/SpendAlertDAO';
 import { DataCollectionConfigDAO } from '@aws-access-bridge/backend-data/dao/DataCollectionConfigDAO';
-import { BackgroundTaskRunDAO } from '@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO';
+import { BackgroundTaskRunDAO } from '@rexezuge/d1';
 import { CostDataDAO } from '@aws-access-bridge/backend-data/dao/CostDataDAO';
 import { ResourceInventoryDAO } from '@aws-access-bridge/backend-data/dao/ResourceInventoryDAO';
 import { RoleConfigsDAO } from '@aws-access-bridge/backend-data/dao/RoleConfigsDAO';
 import { TeamAccountsDAO } from '@aws-access-bridge/backend-data/dao/TeamAccountsDAO';
 import { AwsAccountsDAO } from '@aws-access-bridge/backend-data/dao/AwsAccountsDAO';
 import { UserMetadataDAO } from '@aws-access-bridge/backend-data/dao/UserMetadataDAO';
-import { createRouteContext } from '../helpers/route-context';
+import { createRouteContext, handleRoute } from '../helpers/route-context';
 
 vi.mock('@aws-access-bridge/backend-data/dao/SpendAlertDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/DataCollectionConfigDAO');
-vi.mock('@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO');
+
+// The kit's DAO is spied on its prototype rather than module-mocked, so the rest of `@rexezuge/d1` stays real.
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'startRun').mockResolvedValue('run-0');
+for (const method of ['succeedRun', 'failRun', 'skipRun'] as const) {
+  vi.spyOn(BackgroundTaskRunDAO.prototype, method).mockResolvedValue(undefined);
+}
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'deleteOlderThan').mockResolvedValue(0);
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'listRuns').mockResolvedValue({ runs: [] });
 vi.mock('@aws-access-bridge/backend-data/dao/CostDataDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/ResourceInventoryDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/RoleConfigsDAO');
@@ -58,7 +65,7 @@ describe('spend alert routes', () => {
       body: { awsAccountId: '123456789012', thresholdAmount: 100, periodType: 'monthly' },
       env: adminEnv(),
     });
-    await new CreateSpendAlertRoute({} as never).handle(c);
+    await handleRoute(new CreateSpendAlertRoute({} as never), c);
     expect(SpendAlertDAO.prototype.createAlert).toHaveBeenCalledWith('123456789012', 100, 'monthly', 'user@example.com');
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
@@ -70,7 +77,7 @@ describe('spend alert routes', () => {
       body: { alertId: 'a1' },
       env: adminEnv(),
     });
-    await new DeleteSpendAlertRoute({} as never).handle(c);
+    await handleRoute(new DeleteSpendAlertRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 });
@@ -87,7 +94,7 @@ describe('collection config routes', () => {
       body: { principalArn: 'arn:aws:iam::123456789012:role/Dev', collectionTypes: ['cost', 'resource'] },
       env: adminEnv(),
     });
-    await new EnableDataCollectionRoute({} as never).handle(c);
+    await handleRoute(new EnableDataCollectionRoute({} as never), c);
     expect(DataCollectionConfigDAO.prototype.create).toHaveBeenCalledTimes(2);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
@@ -99,7 +106,7 @@ describe('collection config routes', () => {
       body: { principalArn: 'arn:aws:iam::123456789012:role/Dev', collectionType: 'cost' },
       env: adminEnv(),
     });
-    await new DisableDataCollectionRoute({} as never).handle(c);
+    await handleRoute(new DisableDataCollectionRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 });
@@ -118,12 +125,12 @@ describe('maintenance routes', () => {
     vi.mocked(ResourceInventoryDAO.prototype.deleteOrphaned).mockResolvedValue(6);
     vi.mocked(AwsAccountsDAO.prototype.deleteOrphaned).mockResolvedValue(7);
     const c = createRouteContext({ method: 'POST', body: {}, env: adminEnv() });
-    await new CleanupOrphanedDataRoute({} as never).handle(c);
+    await handleRoute(new CleanupOrphanedDataRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ totalDeleted: 28 }));
   });
 
   it('GET /user/admin/maintenance/task-runs lists runs with filters', async () => {
-    vi.mocked(BackgroundTaskRunDAO.prototype.listRuns).mockResolvedValue([
+    vi.mocked(BackgroundTaskRunDAO.prototype.listRuns).mockResolvedValue({ runs: [
       {
         runId: 'r1',
         taskType: 'cost-data-collection',
@@ -136,13 +143,14 @@ describe('maintenance routes', () => {
         startedAt: 1,
         completedAt: 2,
         createdAt: 1,
+        applicationId: null,
       },
-    ]);
+    ] });
     const c = createRouteContext({
       url: 'https://example.com/user/admin/maintenance/task-runs?taskType=cost-data-collection&limit=10',
       env: adminEnv(),
     });
-    await new ListTaskRunsRoute({} as never).handle(c);
+    await handleRoute(new ListTaskRunsRoute({} as never), c);
     expect(BackgroundTaskRunDAO.prototype.listRuns).toHaveBeenCalledWith({
       taskType: 'cost-data-collection',
       status: undefined,

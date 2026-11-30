@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { LocalizedCurrentUserGate } from '@rexezuge/web/i18n';
+import '@aws-access-bridge/web/i18n';
 import { useToast } from '@aws-access-bridge/web/hooks/useToast';
 import { useAuth } from '@aws-access-bridge/web/hooks/useAuth';
 import { UnauthorizedError } from '@rexezuge/errors';
@@ -164,9 +167,9 @@ describe('useToast', () => {
 });
 
 /**
- * `useAuth` is the app's gate. These cover the regression from earlier in this
- * round: every failure used to be reported as an expired session, so a 500 sent
- * the user to the Zero Trust login page.
+ * `useAuth` wraps the kit's `useCurrentUser`; the sign-in / retry decision is `LocalizedCurrentUserGate`'s (401 and 403
+ * mean "sign in", every other failure is a retry screen, never a sign-in prompt). These pin the hook's own state and, in
+ * the second block, that the gate classifies the failures this app has met.
  */
 describe('useAuth', () => {
   const user = { email: 'user@example.com', isSuperAdmin: false, demoMode: false };
@@ -179,26 +182,24 @@ describe('useAuth', () => {
     vi.unstubAllGlobals();
   });
 
-  it('starts unauthorized-pending, so the app can show a spinner', () => {
+  it('starts loading, so the gate can show a spinner', () => {
     vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})));
     const { result } = renderHook(() => useAuth());
-
-    // `null` is distinct from `false`: it means "not decided yet", and SpaApp
-    // renders a spinner for it rather than the Unauthorized screen.
-    expect(result.current.isAuthorized).toBeNull();
+    expect(result.current.state.loading).toBe(true);
+    expect(result.current.user).toBeNull();
   });
 
-  it('authorizes and exposes the profile on success', async () => {
+  it('exposes the profile on success', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(user)));
     const { result } = renderHook(() => useAuth());
 
     await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(true);
+      expect(result.current.state.loading).toBe(false);
     });
     expect(result.current.userEmail).toBe('user@example.com');
     expect(result.current.isSuperAdmin).toBe(false);
     expect(result.current.isDemoMode).toBe(false);
-    expect(result.current.loadError).toBeNull();
+    expect(result.current.state.error).toBeNull();
   });
 
   it('exposes super-admin and demo flags', async () => {
@@ -211,40 +212,15 @@ describe('useAuth', () => {
     expect(result.current.isDemoMode).toBe(true);
   });
 
-  it('treats a 401 as an expired session, with no error message', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ Exception: { Message: 'Missing token' } }, 401)));
+  it.each([401, 403, 500, 502, 503])('keeps the %i on state.error and no user', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ Exception: { Message: 'nope' } }, status)));
     const { result } = renderHook(() => useAuth());
 
     await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(false);
+      expect(result.current.state.error).not.toBeNull();
     });
-    // A 401 needs no explanation beyond "sign in again", and must not show a
-    // scary message on the login screen.
-    expect(result.current.loadError).toBeNull();
-  });
-
-  it('reports a 500 as a load failure rather than an expired session', async () => {
-    // The regression: this used to send the user to the Zero Trust login page,
-    // which cannot fix a server error and from which there is no recovery.
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ Exception: { Message: 'Database unavailable' } }, 500)));
-    const { result } = renderHook(() => useAuth());
-
-    await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(false);
-    });
-    expect(result.current.loadError).toBe('Database unavailable');
-  });
-
-  it('reports a 403 as a load failure, not a sign-in prompt', async () => {
-    // Authenticated but not permitted: re-authenticating cannot grant the
-    // permission, so a login prompt is a dead end.
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ Exception: { Message: 'Forbidden' } }, 403)));
-    const { result } = renderHook(() => useAuth());
-
-    await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(false);
-    });
-    expect(result.current.loadError).toBe('Forbidden');
+    expect(result.current.state.error?.status).toBe(status);
+    expect(result.current.user).toBeNull();
   });
 
   it('reports a network failure with a usable message', async () => {
@@ -252,21 +228,9 @@ describe('useAuth', () => {
     const { result } = renderHook(() => useAuth());
 
     await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(false);
+      expect(result.current.state.error).not.toBeNull();
     });
-    expect(result.current.loadError).toBe('Failed to fetch');
-  });
-
-  it('always produces a message for a non-401 failure', async () => {
-    for (const status of [403, 500, 502, 503]) {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, status)));
-      const { result, unmount } = renderHook(() => useAuth());
-      await waitFor(() => {
-        expect(result.current.isAuthorized).toBe(false);
-      });
-      expect(result.current.loadError).toBeTruthy();
-      unmount();
-    }
+    expect(result.current.state.error?.message).toBe('Failed to fetch');
   });
 
   it('reloads the profile when requested', async () => {
@@ -277,11 +241,11 @@ describe('useAuth', () => {
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useAuth());
     await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(true);
+      expect(result.current.user).not.toBeNull();
     });
 
     act(() => {
-      result.current.reloadUser();
+      result.current.state.reload();
     });
 
     await waitFor(() => {
@@ -296,22 +260,49 @@ describe('useAuth', () => {
     vi.stubGlobal('fetch', fetchMock);
     const { result, rerender } = renderHook(() => useAuth());
     await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(true);
+      expect(result.current.user).not.toBeNull();
     });
     rerender();
 
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it('classifies a ServiceError exactly as the auth gate does', async () => {
-    // Guards the wiring: the hook must route through `classifyAuthFailure`, not
-    // re-implement the 401 test.
+  it('surfaces a thrown ServiceError the same way as a response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new UnauthorizedError('nope')));
     const { result } = renderHook(() => useAuth());
 
     await waitFor(() => {
-      expect(result.current.isAuthorized).toBe(false);
+      expect(result.current.state.error).not.toBeNull();
     });
-    expect(result.current.loadError).toBeNull();
+    expect(result.current.state.error?.status).toBe(401);
+  });
+});
+
+describe('LocalizedCurrentUserGate', () => {
+  function gate(error: { status: number; message: string } | null, loading = false) {
+    const state = { user: error || loading ? null : { email: 'a@b.c' }, loading, error: error as never, reload: vi.fn() };
+    // `createElement` rather than JSX: the tests workspace does not depend on React directly, only through testing-library.
+    render(createElement(LocalizedCurrentUserGate<{ email: string }>, { state }, createElement('p', null, 'app')));
+    return state;
+  }
+
+  afterEach(cleanup);
+
+  it('renders the app once the user is known', () => {
+    gate(null);
+    expect(screen.getByText('app')).toBeTruthy();
+  });
+
+  it.each([401, 403])('shows sign-in for a %i', (status) => {
+    gate({ status, message: 'x' });
+    expect(screen.queryByText('app')).toBeNull();
+    expect(screen.getAllByText(/Zero Trust|sign in|Authenticat/i).length).toBeGreaterThan(0);
+  });
+
+  it.each([500, 502, 503])('shows a retry screen, not sign-in, for a %i', (status) => {
+    const state = gate({ status, message: 'boom' });
+    expect(screen.queryByText('app')).toBeNull();
+    fireEvent.click(screen.getByRole('button'));
+    expect(state.reload).toHaveBeenCalledOnce();
   });
 });

@@ -1,21 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GetCurrentUserRoute } from '@/endpoints/user/me/GET';
-import { UpdateCurrentUserRoute } from '@/endpoints/user/me/PUT';
 import { ListAssumablesRoute } from '@/endpoints/user/assumables/GET';
 import { SearchAccountsRoute } from '@/endpoints/user/assumables/search/GET';
 import { HideRoleRoute } from '@/endpoints/user/assumable/hidden/POST';
 import { UnhideRoleRoute } from '@/endpoints/user/assumable/hidden/DELETE';
 import { FavoriteAccountRoute } from '@/endpoints/user/favorites/POST';
 import { UnfavoriteAccountRoute } from '@/endpoints/user/favorites/DELETE';
-import { ListTokensRoute } from '@/endpoints/user/tokens/GET';
-import { CreateTokenRoute } from '@/endpoints/user/tokens/POST';
-import { DeleteTokenRoute } from '@/endpoints/user/tokens/DELETE';
 import { AssumableRolesDAO } from '@aws-access-bridge/backend-data/dao/AssumableRolesDAO';
 import { UserFavoriteAccountsDAO } from '@aws-access-bridge/backend-data/dao/UserFavoriteAccountsDAO';
 import { AwsAccountsDAO } from '@aws-access-bridge/backend-data/dao/AwsAccountsDAO';
 import { UserAccessTokenDAO } from '@aws-access-bridge/backend-data/dao/UserAccessTokenDAO';
 import { UserMetadataDAO } from '@aws-access-bridge/backend-data/dao/UserMetadataDAO';
-import { createRouteContext } from '../helpers/route-context';
+import { createRouteContext, handleRoute } from '../helpers/route-context';
+import { contractApp } from '../helpers/contract-app';
 
 vi.mock('@aws-access-bridge/backend-data/dao/AssumableRolesDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/UserFavoriteAccountsDAO');
@@ -29,7 +25,7 @@ vi.mock('@aws-access-bridge/backend-data/dao/UserMetadataDAO');
 // route tests already assume.
 vi.mock('@aws-access-bridge/backend-data/dao/UserEmailDAO');
 
-describe('user profile routes', () => {
+describe('user profile routes (contract)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -37,19 +33,17 @@ describe('user profile routes', () => {
   it('GET /user/me returns identity with language preference', async () => {
     vi.mocked(UserMetadataDAO.prototype.isSuperAdmin).mockResolvedValue(false);
     vi.mocked(UserMetadataDAO.prototype.getPreferredLanguage).mockResolvedValue('de');
-    const c = createRouteContext({ url: 'https://example.com/user/me' });
-    await new GetCurrentUserRoute({} as never).handle(c);
-    expect(c.json).toHaveBeenCalledWith(
-      expect.objectContaining({ email: 'user@example.com', isSuperAdmin: false, preferredLanguage: 'de' }),
-    );
+    const response = await contractApp().call('/user/me');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: 'user@example.com', isSuperAdmin: false, demoMode: false, preferredLanguage: 'de' });
   });
 
   it('PUT /user/me stores the language preference', async () => {
-    const c = createRouteContext({ method: 'PUT', body: { preferredLanguage: 'ja' }, url: 'https://example.com/user/me' });
-    await new UpdateCurrentUserRoute({} as never).handle(c);
+    const response = await contractApp().call('/user/me', { method: 'PUT', body: { preferredLanguage: 'ja' } });
     expect(UserMetadataDAO.prototype.updatePreferredLanguage).toHaveBeenCalledWith('user@example.com', 'ja');
-    expect(c.json).toHaveBeenCalledWith({ success: true, preferredLanguage: 'ja' });
+    expect(await response.json()).toEqual({ success: true, preferredLanguage: 'ja' });
   });
+
 });
 
 describe('assumables routes', () => {
@@ -63,13 +57,13 @@ describe('assumables routes', () => {
       '123456789012': { roles: ['Dev'], nickname: 'dev', favorite: false },
     });
     const c = createRouteContext({ url: 'https://example.com/user/assumables?limit=10&offset=0' });
-    await new ListAssumablesRoute({} as never).handle(c);
+    await handleRoute(new ListAssumablesRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ totalAccounts: 2 }));
   });
 
   it('GET /user/assumables/search requires a query', async () => {
     const c = createRouteContext({ url: 'https://example.com/user/assumables/search' });
-    await new SearchAccountsRoute({} as never).handle(c);
+    await handleRoute(new SearchAccountsRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'BadRequest' }) }), 400);
   });
 
@@ -78,7 +72,7 @@ describe('assumables routes', () => {
       '123456789012': { roles: ['Dev'], nickname: 'dev', favorite: true },
     });
     const c = createRouteContext({ url: 'https://example.com/user/assumables/search?q=dev' });
-    await new SearchAccountsRoute({} as never).handle(c);
+    await handleRoute(new SearchAccountsRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ '123456789012': expect.anything() }));
   });
 
@@ -86,7 +80,7 @@ describe('assumables routes', () => {
     vi.mocked(AssumableRolesDAO.prototype.verifyUserHasAccessToRole).mockResolvedValue(undefined);
     vi.mocked(AssumableRolesDAO.prototype.hideRole).mockResolvedValue(undefined);
     const c = createRouteContext({ method: 'POST', body: { awsAccountId: '123456789012', roleName: 'Dev' } });
-    await new HideRoleRoute({} as never).handle(c);
+    await handleRoute(new HideRoleRoute({} as never), c);
     expect(AssumableRolesDAO.prototype.hideRole).toHaveBeenCalledWith(
       { userId: null, anchorEmail: 'user@example.com' },
       '123456789012',
@@ -99,7 +93,7 @@ describe('assumables routes', () => {
     vi.mocked(AssumableRolesDAO.prototype.verifyUserHasAccessToRole).mockResolvedValue(undefined);
     vi.mocked(AssumableRolesDAO.prototype.unhideRole).mockResolvedValue(undefined);
     const c = createRouteContext({ method: 'POST', body: { awsAccountId: '123456789012', roleName: 'Dev' } });
-    await new UnhideRoleRoute({} as never).handle(c);
+    await handleRoute(new UnhideRoleRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith({ success: true });
   });
 });
@@ -114,7 +108,7 @@ describe('favorites routes', () => {
     vi.mocked(AssumableRolesDAO.prototype.getRolesByUserAndAccount).mockResolvedValue(['Dev']);
     vi.mocked(UserFavoriteAccountsDAO.prototype.favoriteAccount).mockResolvedValue(undefined);
     const c = createRouteContext({ method: 'POST', body: { awsAccountId: '123456789012' } });
-    await new FavoriteAccountRoute({} as never).handle(c);
+    await handleRoute(new FavoriteAccountRoute({} as never), c);
     expect(AwsAccountsDAO.prototype.ensureAccountExists).toHaveBeenCalledWith('123456789012');
     expect(c.json).toHaveBeenCalledWith({ success: true });
   });
@@ -123,7 +117,7 @@ describe('favorites routes', () => {
     vi.mocked(AwsAccountsDAO.prototype.ensureAccountExists).mockResolvedValue(undefined);
     vi.mocked(AssumableRolesDAO.prototype.getRolesByUserAndAccount).mockResolvedValue([]);
     const c = createRouteContext({ method: 'POST', body: { awsAccountId: '123456789012' } });
-    await new FavoriteAccountRoute({} as never).handle(c);
+    await handleRoute(new FavoriteAccountRoute({} as never), c);
     // Otherwise the row appears in the user's list and can never be used — a
     // grant-shaped no-op, and an unbounded way to add `aws_accounts` rows.
     expect(UserFavoriteAccountsDAO.prototype.favoriteAccount).not.toHaveBeenCalled();
@@ -136,32 +130,35 @@ describe('favorites routes', () => {
   it('DELETE /user/favorites unfavorites', async () => {
     vi.mocked(UserFavoriteAccountsDAO.prototype.unfavoriteAccount).mockResolvedValue(undefined);
     const c = createRouteContext({ method: 'POST', body: { awsAccountId: '123456789012' } });
-    await new UnfavoriteAccountRoute({} as never).handle(c);
+    await handleRoute(new UnfavoriteAccountRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith({ success: true });
   });
 });
 
-describe('token routes', () => {
+describe('token routes (contract)', () => {
+  const TOKEN_ID = '3f2b8c1e-4d5a-4e6f-8a7b-9c0d1e2f3a4b';
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('GET /user/tokens lists tokens', async () => {
+  it('GET /user/tokens lists token metadata only', async () => {
     vi.mocked(UserAccessTokenDAO.prototype.getByUserEmail).mockResolvedValue([
-      { tokenId: 't1', userEmail: 'user@example.com', name: 'ci', createdAt: 1, expiresAt: 2, lastUsedAt: undefined },
+      { tokenId: 't1', userEmail: 'user@example.com', userId: 'usr_test', name: 'ci', createdAt: 1, expiresAt: 2, lastUsedAt: undefined },
     ]);
-    const c = createRouteContext({ url: 'https://example.com/user/tokens' });
-    await new ListTokensRoute({} as never).handle(c);
-    expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ tokens: expect.any(Array) }));
+    const response = await contractApp().call('/user/tokens');
+    expect(response.status).toBe(200);
+    // The owner's address and account key stay server-side.
+    expect(await response.json()).toEqual({ tokens: [{ tokenId: 't1', name: 'ci', createdAt: 1, expiresAt: 2 }] });
   });
 
   it('POST /user/tokens mints a token under the limit', async () => {
     vi.mocked(UserAccessTokenDAO.prototype.getByUserEmail).mockResolvedValue([]);
     vi.mocked(UserAccessTokenDAO.prototype.create).mockResolvedValue(undefined);
-    const c = createRouteContext({ method: 'POST', body: { name: 'ci', expiresInDays: 7 } });
-    await new CreateTokenRoute({} as never).handle(c);
+    const response = await contractApp().call('/user/tokens', { method: 'POST', body: { name: 'ci', expiresInDays: 7 } });
+    expect(response.status).toBe(200);
     expect(UserAccessTokenDAO.prototype.create).toHaveBeenCalled();
-    expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ name: 'ci' }));
+    expect(await response.json()).toMatchObject({ name: 'ci', token: expect.any(String), tokenId: expect.any(String) });
   });
 
   it('POST /user/tokens rejects over-limit creation', async () => {
@@ -176,19 +173,24 @@ describe('token routes', () => {
       })),
     );
     vi.mocked(UserAccessTokenDAO.prototype.countActiveByUserEmail).mockResolvedValue(5);
-    const c = createRouteContext({ method: 'POST', body: { name: 'extra' } });
-    await new CreateTokenRoute({} as never).handle(c);
-    expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'BadRequest' }) }), 400);
+    const response = await contractApp().call('/user/tokens', { method: 'POST', body: { name: 'extra' } });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ Exception: { Type: 'BadRequest' } });
   });
 
-  it('DELETE /user/tokens removes tokens and requires an id', async () => {
-    vi.mocked(UserAccessTokenDAO.prototype.delete).mockResolvedValue(undefined);
-    const c = createRouteContext({ method: 'DELETE', body: { tokenId: 't1' } });
-    await new DeleteTokenRoute({} as never).handle(c);
-    expect(c.json).toHaveBeenCalledWith({ success: true });
+  it('POST /user/tokens validates the body before the handler runs', async () => {
+    const response = await contractApp().call('/user/tokens', { method: 'POST', body: { name: '' } });
+    expect(response.status).toBe(400);
+    expect(UserAccessTokenDAO.prototype.create).not.toHaveBeenCalled();
+  });
 
-    const missing = createRouteContext({ method: 'DELETE', body: {} });
-    await new DeleteTokenRoute({} as never).handle(missing);
-    expect(missing.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'BadRequest' }) }), 400);
+  it('DELETE /user/tokens removes tokens and requires a UUID id', async () => {
+    vi.mocked(UserAccessTokenDAO.prototype.delete).mockResolvedValue(undefined);
+    const removed = await contractApp().call('/user/tokens', { method: 'DELETE', body: { tokenId: TOKEN_ID } });
+    expect(await removed.json()).toEqual({ success: true });
+
+    const missing = await contractApp().call('/user/tokens', { method: 'DELETE', body: {} });
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ Exception: { Type: 'BadRequest' } });
   });
 });

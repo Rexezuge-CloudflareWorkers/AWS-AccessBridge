@@ -19,7 +19,8 @@ function createRouteDb(): unknown {
     }),
   };
   return {
-    withSession: () => createRouteDb(),
+    // A real session answers `getBookmark()`, which the kit's bookmark middleware stamps on the response.
+    withSession: () => ({ ...(createRouteDb() as object), getBookmark: () => null }),
     prepare: () => chain,
   };
 }
@@ -209,7 +210,7 @@ describe('AccessBridgeWorker', () => {
       await expect(response.json()).resolves.toEqual({
         Exception: {
           Type: 'Unauthorized',
-          Message: 'No Cloudflare Access JWT token provided in request headers.',
+          Message: 'Cloudflare Access authentication failed.',
         },
       });
     });

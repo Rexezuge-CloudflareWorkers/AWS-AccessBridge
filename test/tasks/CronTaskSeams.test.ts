@@ -4,12 +4,19 @@ import { CronTask } from '@aws-access-bridge/background/scheduled/CronTask';
 import type { IEnv } from '@aws-access-bridge/background/scheduled/CronTask';
 import { AbstractCollectionTask } from '@aws-access-bridge/background/scheduled/AbstractCollectionTask';
 import type { CollectionTaskEnv } from '@aws-access-bridge/background/scheduled/AbstractCollectionTask';
-import { BackgroundTaskRunDAO } from '@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO';
+import { BackgroundTaskRunDAO } from '@rexezuge/d1';
 import { DataCollectionConfigDAO } from '@aws-access-bridge/backend-data/dao/DataCollectionConfigDAO';
 import { createRequestScope } from '@aws-access-bridge/backend-services/composition';
 import type { AccessKeys } from '@aws-access-bridge/shared/model';
 
-vi.mock('@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO');
+
+// The kit's DAO is spied on its prototype rather than module-mocked, so the rest of `@rexezuge/d1` stays real.
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'startRun').mockResolvedValue('run-0');
+for (const method of ['succeedRun', 'failRun', 'skipRun'] as const) {
+  vi.spyOn(BackgroundTaskRunDAO.prototype, method).mockResolvedValue(undefined);
+}
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'deleteOlderThan').mockResolvedValue(0);
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'listRuns').mockResolvedValue({ runs: [] });
 vi.mock('@aws-access-bridge/backend-data/dao/DataCollectionConfigDAO');
 vi.mock('@aws-access-bridge/backend-services/composition', () => ({
   // The cron tasks build a fresh scope per run rather than using
@@ -128,7 +135,7 @@ describe('CronTask recorder seam', () => {
     // says why. `message` rather than `String(error)` — the stringified form is
     // `Error: boom`, which an operator has to read past the class name.
     await expect(new FailingTask().handle(event(), env(), {} as ExecutionContext)).rejects.toThrow('boom');
-    expect(BackgroundTaskRunDAO.prototype.failRun).toHaveBeenCalledWith('run-2', 'boom', undefined);
+    expect(BackgroundTaskRunDAO.prototype.failRun).toHaveBeenCalledWith('run-2', 'boom');
   });
 
   it('does not rethrow when only the run record bookkeeping fails', async () => {
