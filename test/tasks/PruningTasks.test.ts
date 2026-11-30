@@ -12,7 +12,7 @@ function createEvent(): ScheduledController {
 }
 
 function env(overrides: Record<string, string> = {}): Env {
-  return { AccessBridgeDB: {} as unknown as D1Database, ...overrides } as unknown as Env;
+  return { ACCESS_BRIDGE_DB: {} as unknown as D1Database, ...overrides } as unknown as Env;
 }
 
 describe('pruning tasks', () => {

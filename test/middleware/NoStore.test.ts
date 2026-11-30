@@ -136,7 +136,7 @@ describe('AccessBridgeWorker cache headers', () => {
         headers: { Authorization: 'Bearer test-token' },
         body: JSON.stringify({ principalArn: 'arn:aws:iam::123456789012:role/Dev' }),
       }),
-      { AccessBridgeDB: createRouteDb(), DEV_AUTH_EMAIL: 'dev@example.com' } as unknown as CloudflareEnv,
+      { ACCESS_BRIDGE_DB: createRouteDb(), DEV_AUTH_EMAIL: 'dev@example.com' } as unknown as CloudflareEnv,
       createExecutionContext(),
     );
     expect(response.headers.get('Cache-Control')).toBe('no-store, max-age=0');
@@ -147,7 +147,7 @@ describe('AccessBridgeWorker cache headers', () => {
     const worker = new AccessBridgeWorker();
     const response: Response = await worker.fetch(
       new Request('https://worker.example.com/user/me', { headers: { Authorization: 'Bearer test-token' } }),
-      { AccessBridgeDB: createRouteDb(), DEV_AUTH_EMAIL: 'dev@example.com' } as unknown as CloudflareEnv,
+      { ACCESS_BRIDGE_DB: createRouteDb(), DEV_AUTH_EMAIL: 'dev@example.com' } as unknown as CloudflareEnv,
       createExecutionContext(),
     );
     expect(response.headers.get('Cache-Control')).toBe('no-store, max-age=0');

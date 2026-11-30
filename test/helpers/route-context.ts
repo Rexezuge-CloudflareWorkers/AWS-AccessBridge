@@ -33,7 +33,7 @@ function createRouteContext<TEnv extends IEnv>(options?: RouteContextOptions): A
       header: () => {},
     },
     env: {
-      AccessBridgeDB: database,
+      ACCESS_BRIDGE_DB: database,
       ...env,
     },
     get: vi.fn().mockReturnValue(email),

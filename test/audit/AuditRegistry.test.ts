@@ -55,7 +55,7 @@ describe('AuditObserverRegistry', () => {
 describe('AuditService over registry', () => {
   it('records through injected observers without D1', async () => {
     const observer = { notify: vi.fn().mockResolvedValue(undefined) };
-    const service = new AuditService({ AccessBridgeDB: {} } as never, [observer]);
+    const service = new AuditService({ ACCESS_BRIDGE_DB: {} } as never, [observer]);
     await service.record({ action: 'TEST' } as never);
     expect(observer.notify).toHaveBeenCalledOnce();
     expect(AuditService.resolveAction('POST', '/user/aws/assume-role')).toBe('ASSUME_ROLE');

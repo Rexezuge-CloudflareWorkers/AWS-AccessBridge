@@ -18,7 +18,7 @@ function createEvent(): ScheduledController {
  * otherwise each carry the same cast.
  */
 function runEnv(): IEnv {
-  return { AccessBridgeDB: {} } as unknown as IEnv;
+  return { ACCESS_BRIDGE_DB: {} } as unknown as IEnv;
 }
 
 class TrackedTask extends CronTask<IEnv> {

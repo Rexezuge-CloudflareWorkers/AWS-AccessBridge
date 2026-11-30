@@ -47,7 +47,7 @@ class UserService {
   }
 
   public async getCurrentUser(userEmail: string): Promise<CurrentUser> {
-    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.AccessBridgeDB);
+    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.ACCESS_BRIDGE_DB);
 
     const account = await this.identity.resolveAccount(userEmail);
     // Provision against the anchor, not the presented address: the account row
@@ -67,7 +67,7 @@ class UserService {
   }
 
   public async updatePreferredLanguage(userEmail: string, preferredLanguage: string | null): Promise<string | null> {
-    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.AccessBridgeDB);
+    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await this.ownerFor(userEmail);
     const provisioningKey: string = owner.anchorEmail;
     await userMetadataDAO.ensureUserEmailExists(provisioningKey);
@@ -78,15 +78,15 @@ class UserService {
   }
 
   public async isSuperAdmin(userEmail: string): Promise<boolean> {
-    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.AccessBridgeDB);
+    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await this.ownerFor(userEmail);
     return userMetadataDAO.isSuperAdmin(owner.anchorEmail);
   }
 
   public async favoriteAccount(userEmail: string, awsAccountId: string): Promise<void> {
-    const favoritesDAO: UserFavoriteAccountsDAO = new UserFavoriteAccountsDAO(this.env.AccessBridgeDB);
-    const accountsDAO: AwsAccountsDAO = new AwsAccountsDAO(this.env.AccessBridgeDB);
-    const rolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const favoritesDAO: UserFavoriteAccountsDAO = new UserFavoriteAccountsDAO(this.env.ACCESS_BRIDGE_DB);
+    const accountsDAO: AwsAccountsDAO = new AwsAccountsDAO(this.env.ACCESS_BRIDGE_DB);
+    const rolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await this.ownerFor(userEmail);
 
     await accountsDAO.ensureAccountExists(awsAccountId);
@@ -101,27 +101,27 @@ class UserService {
   }
 
   public async unfavoriteAccount(userEmail: string, awsAccountId: string): Promise<void> {
-    const favoritesDAO: UserFavoriteAccountsDAO = new UserFavoriteAccountsDAO(this.env.AccessBridgeDB);
+    const favoritesDAO: UserFavoriteAccountsDAO = new UserFavoriteAccountsDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await this.ownerFor(userEmail);
     await favoritesDAO.unfavoriteAccount(owner.anchorEmail, awsAccountId, owner.userId);
   }
 
   public async hideRole(userEmail: string, awsAccountId: string, roleName: string): Promise<void> {
-    const rolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const rolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await this.ownerFor(userEmail);
     await rolesDAO.verifyUserHasAccessToRole(owner, awsAccountId, roleName);
     await rolesDAO.hideRole(owner, awsAccountId, roleName);
   }
 
   public async unhideRole(userEmail: string, awsAccountId: string, roleName: string): Promise<void> {
-    const rolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const rolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await this.ownerFor(userEmail);
     await rolesDAO.verifyUserHasAccessToRole(owner, awsAccountId, roleName);
     await rolesDAO.unhideRole(owner, awsAccountId, roleName);
   }
 
   public async listAssumables(userEmail: string, options: AssumableListOptions = {}): Promise<AssumableAccountsResponse> {
-    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const showHidden: boolean = options.showHidden ?? false;
     const limit: number = options.limit ?? 50;
     const offset: number = options.offset ?? 0;
@@ -132,7 +132,7 @@ class UserService {
   }
 
   public async searchAccounts(userEmail: string, query: string, showHidden: boolean = false): Promise<AssumableAccountsMap> {
-    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await this.ownerFor(userEmail);
     return assumableRolesDAO.searchAccountsByQuery(owner, query.trim(), showHidden);
   }

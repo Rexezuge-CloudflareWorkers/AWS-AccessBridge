@@ -19,8 +19,8 @@ const LEAF = 'arn:aws:iam::123456789012:role/Leaf';
 
 function env() {
   return {
-    AccessBridgeDB: {},
-    AccessBridgeKV: {},
+    ACCESS_BRIDGE_DB: {},
+    ACCESS_BRIDGE_KV: {},
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     PRINCIPAL_TRUST_CHAIN_LIMIT: '3',
@@ -146,7 +146,7 @@ describe('CredentialChainService', () => {
     // undefined would fail much later inside STS assume-role with a confusing error.
     await expect(
       new CredentialChainService({
-        AccessBridgeDB: {},
+        ACCESS_BRIDGE_DB: {},
         CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: async () => 'k' },
       } as never).createCacheDAO(),
     ).rejects.toBeInstanceOf(InternalServerError);
@@ -154,7 +154,7 @@ describe('CredentialChainService', () => {
 
   it('throws when no encryption key is configured at all', async () => {
     // The feature key is required; there is no fallback to read instead.
-    await expect(new CredentialChainService({ AccessBridgeDB: {} } as never).createCredentialsDAO()).rejects.toBeInstanceOf(
+    await expect(new CredentialChainService({ ACCESS_BRIDGE_DB: {} } as never).createCredentialsDAO()).rejects.toBeInstanceOf(
       InternalServerError,
     );
   });
@@ -202,7 +202,7 @@ describe('CredentialStoreService', () => {
     vi.mocked(CredentialsDAO.prototype.storeCredentialRelationship).mockResolvedValue(undefined);
     vi.mocked(CredentialCacheConfigDAO.prototype.create).mockResolvedValue(undefined);
     const svc = new CredentialStoreService({
-      AccessBridgeDB: {},
+      ACCESS_BRIDGE_DB: {},
       CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('k') },
       CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('k') },
       PRINCIPAL_TRUST_CHAIN_LIMIT: '3',

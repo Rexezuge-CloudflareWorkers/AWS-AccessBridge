@@ -10,7 +10,7 @@ import { applyMigrations, migrationFileNames } from '../helpers/migrations';
  */
 describe('PAT storage', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
     // The user row the token's foreign key targets.
     await SELF.fetch('http://localhost/user/me', { method: 'GET' });
   });
@@ -28,7 +28,7 @@ describe('PAT storage', () => {
     expect(response.status).toBe(200);
     const created = (await response.json()) as { tokenId: string; token: string };
 
-    const row = await env.AccessBridgeDB.prepare('SELECT * FROM user_access_tokens WHERE token_id = ?')
+    const row = await env.ACCESS_BRIDGE_DB.prepare('SELECT * FROM user_access_tokens WHERE token_id = ?')
       .bind(created.tokenId)
       .first<Record<string, unknown>>();
     expect(row).toBeTruthy();

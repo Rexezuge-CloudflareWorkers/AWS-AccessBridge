@@ -15,12 +15,12 @@ export default defineRepoVitestConfig({
   root: new URL('.', import.meta.url).href,
 
   /**
-   * The five packages under `packages/`. The factory's default is the union
+   * The packages under `packages/`. The factory's default is the union
    * across all nine consumer repos, so an explicit list is what keeps this repo's
    * table to its own scope — an alias for `dav-store` here would never match, but
    * a reader should not have to reason about why.
    */
-  packages: ['shared', 'backend-runtime', 'backend-data', 'backend-services', 'provider-clients'],
+  packages: ['shared', 'backend-runtime', 'backend-data', 'backend-services', 'provider-clients', 'contracts'],
 
   /**
    * Only `cloudflare:workers` is aliased. The family default also aliases
@@ -101,15 +101,9 @@ export default defineRepoVitestConfig({
     'apps/background/src/CollectionWorkflow.ts',
   ],
 
-  // Raised as coverage improved (was 93/80/94/93, before that 92/78/93/92,
-  // before that 91/78/93/90). Set a little under the measured figures so ordinary
-  // churn does not fail the build but a real regression does.
-  //
-  // `pnpm run check:coverage-floor` complements this: an aggregate can be met
-  // while a single security-critical file rots, which is how `MiddlewareHandlers`
-  // sat at 61.5% branch while the total looked healthy. That gate pins the files
-  // whose coverage *regression* would matter most.
-  thresholds: { statements: 94, branches: 83, functions: 94, lines: 94 },
+  // The coverage floor is `.rexezuge.jsonc` `quality.coverage` (94/83/94/94), which the factory reads.
+  // `pnpm run check:coverage-floor` complements it: an aggregate can be met while a single
+  // security-critical file rots, so that gate pins the auth and credential files individually.
 
   reportsDirectory: './coverage',
 

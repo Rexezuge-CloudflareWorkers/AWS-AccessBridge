@@ -1,8 +1,8 @@
 import { D1_SESSION_CONSTRAINT_FIRST_UNCONSTRAINED } from '../constants/d1';
 export type { D1Queryable } from '@rexezuge/d1';
 
-type D1SessionEnv<TEnv extends { AccessBridgeDB: D1Database }> = Omit<TEnv, 'AccessBridgeDB'> & {
-  AccessBridgeDB: D1DatabaseSession;
+type D1SessionEnv<TEnv extends { ACCESS_BRIDGE_DB: D1Database }> = Omit<TEnv, 'ACCESS_BRIDGE_DB'> & {
+  ACCESS_BRIDGE_DB: D1DatabaseSession;
 };
 
 /**
@@ -15,7 +15,7 @@ type D1SessionEnv<TEnv extends { AccessBridgeDB: D1Database }> = Omit<TEnv, 'Acc
 type SessionTarget = D1SessionBookmark | D1SessionConstraint;
 
 /**
- * Replace `env.AccessBridgeDB` with a session bound to the first replica.
+ * Replace `env.ACCESS_BRIDGE_DB` with a session bound to the first replica.
  *
  * Read-your-writes: a route that writes through the session and then reads back
  * through the primary would otherwise be racing D1 replication.
@@ -26,13 +26,13 @@ type SessionTarget = D1SessionBookmark | D1SessionConstraint;
  * Passes `env` through unchanged when the binding has no `withSession`, so a test
  * double or a legacy binding degrades instead of throwing mid-request.
  */
-function createD1SessionEnv<TEnv extends { AccessBridgeDB: D1Database }>(
+function createD1SessionEnv<TEnv extends { ACCESS_BRIDGE_DB: D1Database }>(
   env: TEnv,
   constraint: SessionTarget = D1_SESSION_CONSTRAINT_FIRST_UNCONSTRAINED,
 ): TEnv {
-  const database = env.AccessBridgeDB as { withSession?: (target: SessionTarget) => D1DatabaseSession };
+  const database = env.ACCESS_BRIDGE_DB as { withSession?: (target: SessionTarget) => D1DatabaseSession };
   return typeof database.withSession === 'function'
-    ? ({ ...(env as object), AccessBridgeDB: database.withSession(constraint) } as unknown as TEnv)
+    ? ({ ...(env as object), ACCESS_BRIDGE_DB: database.withSession(constraint) } as unknown as TEnv)
     : env;
 }
 

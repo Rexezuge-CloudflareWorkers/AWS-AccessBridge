@@ -10,18 +10,18 @@ const ROLE_ARN = 'arn:aws:iam::123456789012:role/Dev';
 
 describe('Credential encryption against real D1', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   it('stores three independent IVs and reads each field back with only its own', async () => {
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [MASTER_KEY], 3);
     await dao.storeCredential(ROLE_ARN, 'AKIAIOSFODNN7EXAMPLE', 'wJalrXUtnFEMI/K7MDENG', 'session-token-value');
 
     // Inspect the raw row: the per-field IV columns must all be populated and
     // distinct. Sharing one nonce across the three encryptions is a critical
     // AES-GCM flaw (keystream reuse leaks plaintext XOR; GHASH subkey recovery
     // enables forgery).
-    const row = await env.AccessBridgeDB.prepare(
+    const row = await env.ACCESS_BRIDGE_DB.prepare(
       'SELECT salt, salt_secret_access_key, salt_session_token FROM credentials WHERE principal_arn = ?',
     )
       .bind(ROLE_ARN)
@@ -58,13 +58,13 @@ describe('Credential encryption against real D1', () => {
       return btoa(String.fromCodePoint(...new Uint8Array(out)));
     };
     const legacyArn = 'arn:aws:iam::123456789012:role/Legacy';
-    await env.AccessBridgeDB.prepare(
+    await env.ACCESS_BRIDGE_DB.prepare(
       'INSERT OR REPLACE INTO credentials (principal_arn, encrypted_access_key_id, encrypted_secret_access_key, salt) VALUES (?, ?, ?, ?)',
     )
       .bind(legacyArn, await encryptLegacy('AKIALEGACYACCESSKEY00'), await encryptLegacy('legacySecretValue'), sharedIv)
       .run();
 
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [MASTER_KEY], 3);
     await expect(dao.getCredentialByPrincipalArn(legacyArn)).resolves.toMatchObject({
       accessKeyId: 'AKIALEGACYACCESSKEY00',
       secretAccessKey: 'legacySecretValue',
@@ -73,10 +73,10 @@ describe('Credential encryption against real D1', () => {
 
   it('re-encrypts a legacy row with distinct IVs on the next write', async () => {
     const arn = 'arn:aws:iam::123456789012:role/Upgraded';
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [MASTER_KEY], 3);
     await dao.storeCredential(arn, 'AKIAUPGRADEDKEY00000', 'upgradedSecretValue', 'tok');
 
-    const row = await env.AccessBridgeDB.prepare(
+    const row = await env.ACCESS_BRIDGE_DB.prepare(
       'SELECT salt, salt_secret_access_key, salt_session_token FROM credentials WHERE principal_arn = ?',
     )
       .bind(arn)
@@ -87,13 +87,13 @@ describe('Credential encryption against real D1', () => {
 
   it('rejects a tampered ciphertext rather than returning garbage', async () => {
     const arn = 'arn:aws:iam::123456789012:role/Tampered';
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [MASTER_KEY], 3);
     await dao.storeCredential(arn, 'AKIATAMPEREDKEY00000', 'tamperSecretValue');
     // Hoisted out of the `.bind(...)` argument list: reaching into an `await` expression
     // inline is legal and unreadable, and here it also hid that the value is a whole
     // object rather than the ciphertext string.
     const tampered = await encryptData('attackerValue', MASTER_KEY);
-    await env.AccessBridgeDB.prepare('UPDATE credentials SET encrypted_secret_access_key = ? WHERE principal_arn = ?')
+    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credentials SET encrypted_secret_access_key = ? WHERE principal_arn = ?')
       .bind(tampered.encrypted, arn)
       .run();
 
@@ -103,7 +103,7 @@ describe('Credential encryption against real D1', () => {
   });
 
   it('walks a two-hop trust chain', async () => {
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [MASTER_KEY], 3);
     await dao.storeCredentialRelationship(ROLE_ARN, BASE_ARN);
     await dao.storeCredential(BASE_ARN, 'AKIABASEROLEKEY000000', 'baseSecretValue');
 
@@ -125,7 +125,7 @@ describe('Credential encryption against real D1', () => {
  */
 describe('Per-feature credential keys', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   const featureKey = 'ZmVhdHVyZS1rZXktZm9yLWNyZWRlbnRpYWxzLTAwMDA=';
@@ -151,7 +151,7 @@ describe('Per-feature credential keys', () => {
       );
       return btoa(String.fromCodePoint(...new Uint8Array(out)));
     };
-    await env.AccessBridgeDB.prepare(
+    await env.ACCESS_BRIDGE_DB.prepare(
       'INSERT OR REPLACE INTO credentials (principal_arn, encrypted_access_key_id, encrypted_secret_access_key, salt, salt_secret_access_key) VALUES (?, ?, ?, ?, ?)',
     )
       .bind(legacyArn, await seal('AKIALEGACYACCESSKEY00'), await seal('legacySecretValue'), iv, iv)
@@ -161,7 +161,7 @@ describe('Per-feature credential keys', () => {
   it('reads a row under an older key through the chain, current key first', async () => {
     await seedLegacyRow();
     // The current key is first and cannot decrypt this row; the chain falls back.
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [featureKey, MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [featureKey, MASTER_KEY], 3);
     await expect(dao.getCredentialByPrincipalArn(legacyArn)).resolves.toMatchObject({
       accessKeyId: 'AKIALEGACYACCESSKEY00',
       secretAccessKey: 'legacySecretValue',
@@ -171,17 +171,17 @@ describe('Per-feature credential keys', () => {
   it('fails loudly when the chain contains no key that can read it', async () => {
     await seedLegacyRow();
     const wrongKey = 'bm90LXRoZS1rZXktYXQtYWxsLTMyLWJ5dGVzLWJhc2U2NA==';
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [wrongKey], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [wrongKey], 3);
     await expect(dao.getCredentialByPrincipalArn(legacyArn)).rejects.toThrow(/No key in the chain/);
   });
 
   it('rewrites an older-key row onto the current key on its next store', async () => {
     await seedLegacyRow();
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [featureKey, MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [featureKey, MASTER_KEY], 3);
     await dao.storeCredential(legacyArn, 'AKIAREKEYEDACCESSKEY', 'rekeyedSecretValue');
 
     // Readable with the current key alone — the fallback is no longer needed.
-    const featureOnly = new CredentialsDAO(env.AccessBridgeDB as never, [featureKey], 3);
+    const featureOnly = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [featureKey], 3);
     await expect(featureOnly.getCredentialByPrincipalArn(legacyArn)).resolves.toMatchObject({
       accessKeyId: 'AKIAREKEYEDACCESSKEY',
       secretAccessKey: 'rekeyedSecretValue',
@@ -191,10 +191,10 @@ describe('Per-feature credential keys', () => {
   it('treats an absent ciphertext column as absent, not as corruption', async () => {
     // A relationship-only row carries no ciphertext in any column.
     const relationshipArn = 'arn:aws:iam::123456789012:role/ChildOnly';
-    await env.AccessBridgeDB.prepare('INSERT OR REPLACE INTO credentials (principal_arn, assumed_by) VALUES (?, ?)')
+    await env.ACCESS_BRIDGE_DB.prepare('INSERT OR REPLACE INTO credentials (principal_arn, assumed_by) VALUES (?, ?)')
       .bind(relationshipArn, legacyArn)
       .run();
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [featureKey, MASTER_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [featureKey, MASTER_KEY], 3);
     const credential = await dao.getCredentialByPrincipalArn(relationshipArn);
     expect(credential.assumedBy).toBe(legacyArn);
     expect(credential.accessKeyId).toBeUndefined();
@@ -204,7 +204,7 @@ describe('Per-feature credential keys', () => {
 
 describe('No manual scheduled trigger', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   it.each(['', '?cron=*/10+*+*+*+*'])('404s /__scheduled%s from the deployed worker', async (query) => {

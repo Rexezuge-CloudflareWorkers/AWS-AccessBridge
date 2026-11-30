@@ -20,7 +20,7 @@ class BackgroundTaskRunPruningTask extends AbstractPruningTask<BackgroundTaskRun
 
 interface BackgroundTaskRunPruningTaskEnv extends IEnv {
   BACKGROUND_TASK_RUN_RETENTION_DAYS?: string;
-  AccessBridgeDB: D1Database;
+  ACCESS_BRIDGE_DB: D1Database;
 }
 
 export { BackgroundTaskRunPruningTask };

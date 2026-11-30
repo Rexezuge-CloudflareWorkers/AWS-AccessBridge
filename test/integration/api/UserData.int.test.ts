@@ -8,7 +8,7 @@ import { applyMigrations } from '../helpers/migrations';
 // invalid; 401 = auth failed).
 describe('User data + PAT lifecycle', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   it('lists no assumable accounts for a fresh user', async () => {

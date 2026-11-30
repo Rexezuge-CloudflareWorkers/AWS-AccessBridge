@@ -25,14 +25,14 @@ class AccessService {
     if (!isAwsAccountId(awsAccountId)) {
       throw new BadRequestError(AWS_ACCOUNT_ID_ERROR_MESSAGE);
     }
-    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
-    const accountsDAO: AwsAccountsDAO = new AwsAccountsDAO(this.env.AccessBridgeDB);
+    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
+    const accountsDAO: AwsAccountsDAO = new AwsAccountsDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await resolveOwner(this.identity, userEmail);
     // Materialize the account row before the grant: the grant and the rest of
     // that user's rows carry foreign keys to it, and D1 does not enforce those
     // by default, so a grant to a never-signed-in address would otherwise be an
     // assumables row pointing at nothing.
-    await new UserMetadataDAO(this.env.AccessBridgeDB).ensureUserEmailExists(owner.anchorEmail);
+    await new UserMetadataDAO(this.env.ACCESS_BRIDGE_DB).ensureUserEmailExists(owner.anchorEmail);
     await accountsDAO.ensureAccountExists(awsAccountId);
     await assumableRolesDAO.grantUserAccessToRole(owner, awsAccountId, roleName);
   }
@@ -44,7 +44,7 @@ class AccessService {
     if (!isAwsAccountId(awsAccountId)) {
       throw new BadRequestError(AWS_ACCOUNT_ID_ERROR_MESSAGE);
     }
-    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     // No `ensureAccountExists` here: revoking access for an account that was
     // never granted would create a phantom `aws_accounts` row, which then shows
     // up in admin listings until orphan cleanup runs.

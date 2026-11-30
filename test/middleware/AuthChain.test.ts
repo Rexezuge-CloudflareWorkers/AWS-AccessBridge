@@ -52,7 +52,7 @@ function makeContext(options: {
 
   const context = {
     env: {
-      AccessBridgeDB: {},
+      ACCESS_BRIDGE_DB: {},
       DEMO_MODE: options.demoMode,
       DEV_AUTH_EMAIL: options.devAuthEmail,
       ENVIRONMENT: 'production',

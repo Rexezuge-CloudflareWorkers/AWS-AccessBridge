@@ -18,7 +18,7 @@ import { serviceEnv } from '../helpers/service-env';
  */
 function scopeEnv(): ServiceEnv {
   return serviceEnv({
-    AccessBridgeKV: {} as KVNamespace,
+    ACCESS_BRIDGE_KV: {} as KVNamespace,
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') } as unknown as SecretsStoreSecret,
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') } as unknown as SecretsStoreSecret,
   });
@@ -61,7 +61,7 @@ describe('createRequestScope', () => {
     const credential = vi.fn().mockResolvedValue('credential-key');
     const cache = vi.fn().mockResolvedValue('cache-key');
     const scope = createRequestScope({
-      AccessBridgeDB: {},
+      ACCESS_BRIDGE_DB: {},
       CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: credential },
       CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: cache },
     } as never);
@@ -80,7 +80,7 @@ describe('createRequestScope', () => {
 
   it('resolves each surface to a single-key chain holding its own key', async () => {
     const scope = createRequestScope({
-      AccessBridgeDB: {},
+      ACCESS_BRIDGE_DB: {},
       CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('new-key') },
       CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('cache-key') },
     } as never);
@@ -93,7 +93,7 @@ describe('createRequestScope', () => {
     // must not see it in a chain.
     const legacy = vi.fn().mockResolvedValue('legacy-key');
     const scope = createRequestScope({
-      AccessBridgeDB: {},
+      ACCESS_BRIDGE_DB: {},
       CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('new-key') },
       AES_ENCRYPTION_KEY_SECRET: { get: legacy },
     } as never);
@@ -103,13 +103,13 @@ describe('createRequestScope', () => {
 
   it('falls back to the raw var when no Secrets Store binding is present', async () => {
     // Local dev and the integration harness, where no Secrets Store is provisioned.
-    const scope = createRequestScope({ AccessBridgeDB: {}, CREDENTIAL_ENCRYPTION_KEY: 'raw-key' } as never);
+    const scope = createRequestScope({ ACCESS_BRIDGE_DB: {}, CREDENTIAL_ENCRYPTION_KEY: 'raw-key' } as never);
     await expect(scope.get(Tokens.CredentialKey)()).resolves.toEqual(['raw-key']);
   });
 
   it('does NOT fall back to the raw var in production', async () => {
     const scope = createRequestScope({
-      AccessBridgeDB: {},
+      ACCESS_BRIDGE_DB: {},
       ENVIRONMENT: 'production',
       CREDENTIAL_ENCRYPTION_KEY: 'raw-key',
       CREDENTIAL_CACHE_ENCRYPTION_KEY: 'raw-cache-key',
@@ -119,12 +119,12 @@ describe('createRequestScope', () => {
   });
 
   it('still reads the raw var outside production', async () => {
-    const scope = createRequestScope({ AccessBridgeDB: {}, ENVIRONMENT: 'development', CREDENTIAL_ENCRYPTION_KEY: 'raw-key' } as never);
+    const scope = createRequestScope({ ACCESS_BRIDGE_DB: {}, ENVIRONMENT: 'development', CREDENTIAL_ENCRYPTION_KEY: 'raw-key' } as never);
     await expect(scope.get(Tokens.CredentialKey)()).resolves.toEqual(['raw-key']);
   });
 
   it('fails loudly when an encryption key is neither bound nor set as a var', async () => {
-    const scope = createRequestScope({ AccessBridgeDB: {} } as never);
+    const scope = createRequestScope({ ACCESS_BRIDGE_DB: {} } as never);
     await expect(scope.get(Tokens.CredentialKey)()).rejects.toThrow(InternalServerError);
     await expect(scope.get(Tokens.CredentialCacheKey)()).rejects.toThrow(InternalServerError);
   });
@@ -133,7 +133,7 @@ describe('createRequestScope', () => {
     // The binding is declared, so it must be used — a failing production binding
     // has to fail loudly rather than silently falling back to a test var.
     const scope = createRequestScope({
-      AccessBridgeDB: {},
+      ACCESS_BRIDGE_DB: {},
       CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockRejectedValue(new Error('secrets store down')) },
       CREDENTIAL_ENCRYPTION_KEY: 'raw-key',
     } as never);
@@ -141,9 +141,9 @@ describe('createRequestScope', () => {
   });
 
   it('fails loudly when the credential cache KV binding is missing', () => {
-    // AssumeRoleService needs AccessBridgeKV; narrowing it silently to undefined
+    // AssumeRoleService needs ACCESS_BRIDGE_KV; narrowing it silently to undefined
     // would fail much later inside STS assume-role with a confusing error.
-    const scope = createRequestScope({ AccessBridgeDB: {} } as never);
+    const scope = createRequestScope({ ACCESS_BRIDGE_DB: {} } as never);
     expect(() => scope.get(Tokens.AssumeRoleService)).toThrow(InternalServerError);
   });
 });
@@ -164,7 +164,7 @@ describe('getRequestScope', () => {
    * Regression: the cache was keyed on `env`, but no caller actually passed that
    * object through — `withUnconstrainedD1Session` spreads `c.env` into a *new*
    * object and the audit middleware passed an inline
-   * `{ AccessBridgeDB: c.env.AccessBridgeDB }` literal. So the `WeakMap` missed on
+   * `{ ACCESS_BRIDGE_DB: c.env.ACCESS_BRIDGE_DB }` literal. So the `WeakMap` missed on
    * every request, building two or three containers where there should be one:
    * two or three secret fetches, and the `UserIdentityService` address→account memo
    * re-running the same resolution two or three times.
@@ -177,7 +177,7 @@ describe('getRequestScope', () => {
     // Two "handlers" of the same request: one sees the raw env, the other a
     // session-wrapped spread copy, exactly as the middleware and routes did.
     const first = { env };
-    const second = { env: { ...env, AccessBridgeDB: { prepare: () => {} } as unknown as ServiceEnv['AccessBridgeDB'] } };
+    const second = { env: { ...env, ACCESS_BRIDGE_DB: { prepare: () => {} } as unknown as ServiceEnv['ACCESS_BRIDGE_DB'] } };
 
     const scope = getRequestScope(first);
     expect(getRequestScope(second)).not.toBe(scope);

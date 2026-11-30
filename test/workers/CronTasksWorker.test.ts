@@ -66,8 +66,8 @@ function createEnv(): CloudflareEnv {
   // cast that does not typecheck: `{ mock: true }` and `D1Database` do not overlap, so
   // every use was reported twice — once for the cast and once for the env it produced.
   return {
-    AccessBridgeDB: { mock: true } as unknown as D1Database,
-    AccessBridgeKV: { mock: true } as unknown as KVNamespace,
+    ACCESS_BRIDGE_DB: { mock: true } as unknown as D1Database,
+    ACCESS_BRIDGE_KV: { mock: true } as unknown as KVNamespace,
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn() } as unknown as SecretsStoreSecret,
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn() } as unknown as SecretsStoreSecret,
   } as unknown as CloudflareEnv;

@@ -1,184 +1,21 @@
+# A thin caller: the pipeline lives in Rexezuge-CloudflareWorkers/SDK/.github/workflows/worker-cd.yml (tag v1).
+# Jobs switch on .rexezuge.jsonc features; change behaviour there or in the SDK, not here.
 name: Continuous Deployment
-
-permissions:
-  contents: read
 
 on:
   workflow_run:
-    workflows:
-      - Continuous Integration
-    branches:
-      - main
-    types:
-      - completed
+    workflows: ['Continuous Integration']
+    types: [completed]
+    branches: [main]
   repository_dispatch:
-    types:
-      - Upstream Sync Deployment
+    types: [upstream-sync]
   workflow_dispatch:
 
-concurrency:
-  group: continuous-deployment-${{ github.event.workflow_run.head_branch || github.event.client_payload.branch || github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  deploy-worker:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch' || github.event.workflow_run.conclusion == 'success' }}
-    name: Deploy Cloudflare Worker
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.event.client_payload.sha || github.sha }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: pnpm
-
-      - name: Install Dependencies
-        uses: ./.github/actions/retry-step
-        with:
-          command: pnpm install
-          max_attempts: '3'
-
-      - name: Prepare Wrangler Configuration
-        uses: ./.github/actions/retry-step
-        with:
-          command: pnpm exec tsx scripts/deploy/prepare-wrangler-config.ts
-          max_attempts: '3'
-        env:
-          WRANGLER_JSONC: ${{ vars.WRANGLER_JSONC }}
-          WRANGLER_PATCH_JSON: ${{ vars.WRANGLER_PATCH_JSON }}
-          WRANGLER_VARS_PATCH_JSON: ${{ vars.WRANGLER_VARS_PATCH_JSON }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Initialize Cloudflare Secrets Store
-        uses: ./.github/actions/retry-step
-        with:
-          command: pnpm exec tsx scripts/deploy/init-secrets.ts
-          max_attempts: '3'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Apply Database Migration
-        uses: ./.github/actions/retry-step
-        with:
-          command: pnpm exec wrangler d1 migrations apply --remote AccessBridgeDB
-          max_attempts: '3'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Build Web App
-        run: pnpm --filter @aws-access-bridge/web build
-
-      - name: Prepare for Deploy
-        run: |
-          # Hide OpenNext config so wrangler doesn't delegate to opennextjs-cloudflare.
-          mv open-next.config.ts open-next.config.ts.bak 2>/dev/null || true
-          mv next.config.ts next.config.ts.bak 2>/dev/null || true
-
-      - name: Dry Run Deploy with Wrangler
-        run: pnpm exec wrangler deploy --dry-run
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Deploy with Wrangler
-        uses: ./.github/actions/retry-step
-        with:
-          command: pnpm exec wrangler deploy
-          max_attempts: '3'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-  deploy-pages:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch' || github.event.workflow_run.conclusion == 'success' }}
-    name: Deploy Cloudflare Pages
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.event.client_payload.sha || github.sha }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: pnpm
-
-      - name: Install Dependencies
-        uses: ./.github/actions/retry-step
-        with:
-          command: pnpm install
-          max_attempts: '3'
-
-      - name: Build Frontend
-        run: pnpm --filter @aws-access-bridge/web build
-
-      - name: Configure Pages Service Bindings
-        run: cp apps/web/wrangler.template.jsonc wrangler.jsonc
-
-      - name: Ensure Pages Project Exists
-        run: |
-          PROJECT="${CLOUDFLARE_PAGES_PROJECT_NAME:-aws-access-bridge-web}"
-          echo "Ensuring Pages project \"${PROJECT}\" exists..."
-          if CREATE_OUTPUT="$(pnpm exec wrangler pages project create "${PROJECT}" --production-branch "${DEPLOY_BRANCH:-main}" 2>&1)"; then
-            echo "Created Pages project \"${PROJECT}\"."
-          elif echo "${CREATE_OUTPUT}" | grep -qi "already exists"; then
-            echo "Pages project \"${PROJECT}\" already exists."
-          else
-            echo "${CREATE_OUTPUT}"
-            echo "Failed to create Pages project \"${PROJECT}\"." >&2
-            exit 1
-          fi
-          echo "Waiting for Pages project \"${PROJECT}\" to become visible..."
-          VISIBLE=0
-          for _ in $(seq 1 18); do
-            if pnpm exec wrangler pages project list 2>/dev/null | grep -qE "(^|[[:space:]])${PROJECT}([[:space:]]|$)"; then
-              VISIBLE=1
-              break
-            fi
-            sleep 5
-          done
-          if [ "${VISIBLE}" -ne 1 ]; then
-            echo "Pages project \"${PROJECT}\" is still not visible after polling." >&2
-            exit 1
-          fi
-          echo "Pages project \"${PROJECT}\" is ready."
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME || 'aws-access-bridge-web' }}
-          DEPLOY_BRANCH: ${{ github.event.workflow_run.head_branch || github.event.client_payload.branch || github.ref_name }}
-
-      - name: Deploy with Wrangler Pages
-        uses: ./.github/actions/retry-step
-        with:
-          command: >
-            pnpm exec wrangler pages deploy apps/web/dist
-            --project-name "${CLOUDFLARE_PAGES_PROJECT_NAME:-aws-access-bridge-web}"
-            --branch "${DEPLOY_BRANCH}"
-            --commit-hash "${DEPLOY_SHA}"
-            --commit-message "$(git log -1 --pretty=%s)"
-          max_attempts: '3'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME || 'aws-access-bridge-web' }}
-          DEPLOY_BRANCH: ${{ github.event.workflow_run.head_branch || github.event.client_payload.branch || github.ref_name }}
-          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.event.client_payload.sha || github.sha }}
+  worker-cd:
+    permissions:
+      contents: read
+    uses: Rexezuge-CloudflareWorkers/SDK/.github/workflows/worker-cd.yml@v1
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

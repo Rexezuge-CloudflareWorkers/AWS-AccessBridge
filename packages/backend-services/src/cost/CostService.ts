@@ -69,7 +69,7 @@ class CostService {
 
     const { startDate, endDate } = MoneyUtil.lookbackWindow(lookbackDays);
 
-    const costDataDAO: CostDataDAO = new CostDataDAO(this.env.AccessBridgeDB);
+    const costDataDAO: CostDataDAO = new CostDataDAO(this.env.ACCESS_BRIDGE_DB);
     const costData: CostData[] = await costDataDAO.getCostDataForOwner(owner, startDate, endDate);
 
     const accounts: Record<string, AccountCostSummary> = {};
@@ -105,7 +105,7 @@ class CostService {
   }
 
   public async getAccountCost(userEmail: string, awsAccountId: string, startDate?: string, endDate?: string): Promise<AccountCost> {
-    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const roles: string[] = await assumableRolesDAO.getRolesByUserAndAccount(await this.ownerFor(userEmail), awsAccountId);
     if (roles.length === 0) throw new ForbiddenError('You do not have access to this account.');
 
@@ -113,7 +113,7 @@ class CostService {
     const effectiveEndDate: string = endDate || defaultEnd;
     const effectiveStartDate: string = startDate || defaultStart;
 
-    const costDataDAO: CostDataDAO = new CostDataDAO(this.env.AccessBridgeDB);
+    const costDataDAO: CostDataDAO = new CostDataDAO(this.env.ACCESS_BRIDGE_DB);
     const costData: CostData[] = await costDataDAO.getCostDataByAccount(awsAccountId, effectiveStartDate, effectiveEndDate);
 
     let total: number = 0;
@@ -141,7 +141,7 @@ class CostService {
     // calendar month; the previous code hardcoded the same `* 30`.
     const { startDate, endDate } = MoneyUtil.lookbackWindow(boundedMonths * DAYS_PER_MONTH);
 
-    const costDataDAO: CostDataDAO = new CostDataDAO(this.env.AccessBridgeDB);
+    const costDataDAO: CostDataDAO = new CostDataDAO(this.env.ACCESS_BRIDGE_DB);
     const costData: CostData[] = await costDataDAO.getCostDataForOwner(owner, startDate, endDate);
 
     // Aggregate by month
@@ -168,13 +168,13 @@ class CostService {
     if (!awsAccountId || !thresholdAmount) {
       throw new BadRequestError('Missing required fields: awsAccountId and thresholdAmount.');
     }
-    const spendAlertDAO: SpendAlertDAO = new SpendAlertDAO(this.env.AccessBridgeDB);
+    const spendAlertDAO: SpendAlertDAO = new SpendAlertDAO(this.env.ACCESS_BRIDGE_DB);
     return spendAlertDAO.createAlert(awsAccountId, thresholdAmount, periodType || 'monthly', createdBy);
   }
 
   public async deleteAlert(alertId: string): Promise<void> {
     if (!alertId) throw new BadRequestError('Missing required field: alertId.');
-    const spendAlertDAO: SpendAlertDAO = new SpendAlertDAO(this.env.AccessBridgeDB);
+    const spendAlertDAO: SpendAlertDAO = new SpendAlertDAO(this.env.ACCESS_BRIDGE_DB);
     await spendAlertDAO.deleteAlert(alertId);
   }
 
@@ -182,7 +182,7 @@ class CostService {
     if (!principalArn || !collectionTypes?.length) {
       throw new BadRequestError('Missing required fields: principalArn and collectionTypes.');
     }
-    const dao: DataCollectionConfigDAO = new DataCollectionConfigDAO(this.env.AccessBridgeDB);
+    const dao: DataCollectionConfigDAO = new DataCollectionConfigDAO(this.env.ACCESS_BRIDGE_DB);
     for (const type of collectionTypes) {
       await dao.create(principalArn, type);
     }
@@ -192,7 +192,7 @@ class CostService {
     if (!principalArn || !collectionType) {
       throw new BadRequestError('Missing required fields: principalArn and collectionType.');
     }
-    const dao: DataCollectionConfigDAO = new DataCollectionConfigDAO(this.env.AccessBridgeDB);
+    const dao: DataCollectionConfigDAO = new DataCollectionConfigDAO(this.env.ACCESS_BRIDGE_DB);
     await dao.delete(principalArn, collectionType);
   }
 }

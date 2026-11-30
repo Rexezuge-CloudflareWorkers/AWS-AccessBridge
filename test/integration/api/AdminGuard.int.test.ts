@@ -12,7 +12,7 @@ import { applyMigrations } from '../helpers/migrations';
 // genuinely unauthenticated.
 describe('Admin guard + programmatic auth matrix', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   const adminCalls: Array<{ method: string; path: string; body?: unknown }> = [

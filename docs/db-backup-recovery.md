@@ -7,7 +7,7 @@ Operational playbooks for the AccessBridge D1 database: backup automation, resto
 
 ## GitHub Actions Backups
 
-`.github/workflows/backup-d1.yml` exports `AccessBridgeDB` daily at **04:15 UTC** and uploads the encrypted dump to one or more destinations (S3-compatible storage and/or WebDAV). Both destinations are optional; enable either, or both.
+`.github/workflows/backup-d1.yml` exports `ACCESS_BRIDGE_DB` daily at **04:15 UTC** and uploads the encrypted dump to one or more destinations (S3-compatible storage and/or WebDAV). Both destinations are optional; enable either, or both.
 
 The run is split into four jobs so a broken destination never blocks the other:
 
@@ -77,7 +77,7 @@ Keep the bucket private. The workflow uploads with the `aws s3 cp` CLI, so bucke
 
 ### How the run behaves
 
-- **Same database as the deploy.** The export job runs `scripts/deploy/prepare-wrangler-config.ts` exactly like Continuous Deployment, honoring `WRANGLER_JSONC`, `WRANGLER_PATCH_JSON`, and `WRANGLER_VARS_PATCH_JSON`. Whatever `AccessBridgeDB` resolves to at deploy time is what gets exported.
+- **Same database as the deploy.** The export job runs `scripts/deploy/prepare-wrangler-config.ts` exactly like Continuous Deployment, honoring `WRANGLER_JSONC`, `WRANGLER_PATCH_JSON`, and `WRANGLER_VARS_PATCH_JSON`. Whatever `ACCESS_BRIDGE_DB` resolves to at deploy time is what gets exported.
 - **Compression then encryption:** xz (`-T0 -6`), then AES-256-CBC (PBKDF2, 100k iterations, random salt). The unencrypted SQL is deleted before the artifact is stored; only the `.enc` file reaches the upload jobs.
 - **Automatic cleanup** past `BACKUP_RETENTION_DAYS` in each destination. The S3 prune only ever deletes `*.sql.xz` / `*.sql.xz.enc` (and the pre-xz `*.sql.gz[.enc]`) inside the `aws-access-bridge/production/` prefix.
 - **Empty-database guard:** if `prepare-wrangler-config.ts` had to create the D1 database, the `database_id` is still the template placeholder and the run aborts rather than uploading an empty dump as a "backup".
@@ -187,7 +187,7 @@ pnpm exec wrangler d1 execute aws-access-bridge-db-restored --remote --config ./
 Only when you must keep the same database. Clear the data first — the ordering matters because of foreign keys:
 
 ```bash
-pnpm exec wrangler d1 execute AccessBridgeDB --remote --config ./wrangler.jsonc \
+pnpm exec wrangler d1 execute ACCESS_BRIDGE_DB --remote --config ./wrangler.jsonc \
   --command "PRAGMA foreign_keys = OFF; DELETE FROM user_access_tokens; DELETE FROM audit_logs; …"
 ```
 
@@ -213,17 +213,17 @@ D1 keeps database history continuously — always on, no setup, and restores car
 
 ```bash
 # Current restore bookmark
-pnpm exec wrangler d1 time-travel info AccessBridgeDB --config ./wrangler.jsonc
+pnpm exec wrangler d1 time-travel info ACCESS_BRIDGE_DB --config ./wrangler.jsonc
 
 # Bookmark for a point in the past (Unix seconds or RFC 3339)
-pnpm exec wrangler d1 time-travel info AccessBridgeDB --config ./wrangler.jsonc --timestamp="2026-09-01T03:00:00Z"
+pnpm exec wrangler d1 time-travel info ACCESS_BRIDGE_DB --config ./wrangler.jsonc --timestamp="2026-09-01T03:00:00Z"
 
 # Restore (destructive — overwrites the database in place)
-pnpm exec wrangler d1 time-travel restore AccessBridgeDB --config ./wrangler.jsonc --timestamp=1756687200
-pnpm exec wrangler d1 time-travel restore AccessBridgeDB --config ./wrangler.jsonc --bookmark=00000085-…
+pnpm exec wrangler d1 time-travel restore ACCESS_BRIDGE_DB --config ./wrangler.jsonc --timestamp=1756687200
+pnpm exec wrangler d1 time-travel restore ACCESS_BRIDGE_DB --config ./wrangler.jsonc --bookmark=00000085-…
 
 # Confirm the database is on the Time Travel-capable backend first
-pnpm exec wrangler d1 info AccessBridgeDB --config ./wrangler.jsonc   # expect version: production
+pnpm exec wrangler d1 info ACCESS_BRIDGE_DB --config ./wrangler.jsonc   # expect version: production
 ```
 
 > [!CAUTION]

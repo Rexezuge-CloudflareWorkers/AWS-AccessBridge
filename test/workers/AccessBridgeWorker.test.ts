@@ -41,7 +41,7 @@ function createRouteDb(): unknown {
  */
 function createEnv(overrides: Partial<TestEnv> = {}): CloudflareEnv {
   return {
-    AccessBridgeDB: createRouteDb(),
+    ACCESS_BRIDGE_DB: createRouteDb(),
     ...overrides,
   } as unknown as CloudflareEnv;
 }

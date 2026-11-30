@@ -25,19 +25,19 @@ describe('Assumables pagination with a fully hidden account', () => {
   }
 
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
     const me: Response = await SELF.fetch('http://localhost/user/me', { method: 'GET' });
     expect(me.status).toBe(200);
-    const user = await env.AccessBridgeDB.prepare('SELECT id FROM user_metadata WHERE user_email = ?')
+    const user = await env.ACCESS_BRIDGE_DB.prepare('SELECT id FROM user_metadata WHERE user_email = ?')
       .bind(USER_EMAIL)
       .first<{ id: string }>();
     expect(user?.id).toBeTruthy();
 
     for (let n = 1; n <= 11; n++) {
-      await env.AccessBridgeDB.prepare('INSERT INTO aws_accounts (aws_account_id, aws_account_nickname) VALUES (?, ?)')
+      await env.ACCESS_BRIDGE_DB.prepare('INSERT INTO aws_accounts (aws_account_id, aws_account_nickname) VALUES (?, ?)')
         .bind(accountId(n), `acct${String(n).padStart(2, '0')}`)
         .run();
-      await env.AccessBridgeDB.prepare(
+      await env.ACCESS_BRIDGE_DB.prepare(
         'INSERT INTO assumable_roles (user_email, user_id, aws_account_id, role_name, hidden) VALUES (?, ?, ?, ?, ?)',
       )
         .bind(USER_EMAIL, user?.id, accountId(n), 'Role1', n === 1 ? 1 : 0)

@@ -51,7 +51,7 @@ function serviceWith(options: {
     get: options.registry ?? (() => Promise.resolve(null)),
   };
   return new UserIdentityService(
-    { AccessBridgeDB: {} as never },
+    { ACCESS_BRIDGE_DB: {} as never },
     { userEmailDAO: () => Promise.resolve(userEmailDAO as never), userMetadataDAO: () => Promise.resolve(userMetadataDAO as never) },
   );
 }

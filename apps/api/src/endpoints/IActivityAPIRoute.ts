@@ -136,7 +136,7 @@ interface IEnv {
     */
     AuthenticatedUserId?: string;
   };
-  AccessBridgeDB: D1DatabaseSession;
+  ACCESS_BRIDGE_DB: D1DatabaseSession;
 }
 
 type ActivityContext<TEnv extends IEnv> = Context<{ Bindings: Env } & TEnv>;

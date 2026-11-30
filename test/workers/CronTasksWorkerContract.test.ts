@@ -45,7 +45,7 @@ interface TaskDouble {
   handle: ReturnType<typeof vi.fn<() => Promise<unknown>>>;
 }
 
-const ENV = { AccessBridgeDB: {}, AccessBridgeKV: {} } as unknown as CloudflareEnv;
+const ENV = { ACCESS_BRIDGE_DB: {}, ACCESS_BRIDGE_KV: {} } as unknown as CloudflareEnv;
 
 function createContext(): ExecutionContext {
   return { passThroughOnException: vi.fn(), waitUntil: vi.fn() } as unknown as ExecutionContext;

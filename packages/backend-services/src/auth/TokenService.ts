@@ -41,7 +41,7 @@ class TokenService {
    * nature: a missing timestamp costs a stale "last used" display, nothing more.
    */
   public async authenticateWithPAT(token: string, defer?: (work: Promise<unknown>) => void): Promise<string> {
-    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.AccessBridgeDB);
+    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.ACCESS_BRIDGE_DB);
     const tokenHash: string = await TokenHashUtil.sha256Hex(token);
     const tokenData: UserAccessTokenMetadata | undefined = await dao.getByTokenHash(tokenHash, true);
     if (tokenData) {
@@ -63,7 +63,7 @@ class TokenService {
   }
 
   public async createToken(userEmail: string, name: string, expiresInDays?: number): Promise<CreatedToken> {
-    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.AccessBridgeDB);
+    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.ACCESS_BRIDGE_DB);
     const maxTokens: number = ConfigurationManager.token.getMaxPerUser(this.env);
     const maxExpiryInDays: number = ConfigurationManager.token.getMaxExpiryDays(this.env);
     const owner = await resolveOwner(this.identity, userEmail);
@@ -92,7 +92,7 @@ class TokenService {
   }
 
   public async listTokens(userEmail: string): Promise<UserAccessTokenMetadata[]> {
-    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.AccessBridgeDB);
+    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.ACCESS_BRIDGE_DB);
     const account = await this.identity.resolveAccount(userEmail);
     if (!account) return dao.getByUserEmail(userEmail);
     const tokens = await dao.getByUserId(account.id, account.anchorEmail);
@@ -101,7 +101,7 @@ class TokenService {
   }
 
   public async deleteToken(tokenId: string, userEmail: string): Promise<void> {
-    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.AccessBridgeDB);
+    const dao: UserAccessTokenDAO = new UserAccessTokenDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await resolveOwner(this.identity, userEmail);
     await dao.delete(tokenId, owner.anchorEmail, owner.userId);
   }

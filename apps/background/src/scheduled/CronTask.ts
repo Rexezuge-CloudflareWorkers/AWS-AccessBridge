@@ -12,7 +12,7 @@ import { BackgroundTaskRunDAO } from '@aws-access-bridge/backend-data/dao';
  * the DAO. A wider type here would only push the same cast down one level.
  */
 interface IEnv extends ScheduledTaskEnv {
-  AccessBridgeDB: D1Database;
+  ACCESS_BRIDGE_DB: D1Database;
 }
 
 /**
@@ -108,7 +108,7 @@ abstract class CronTask<TEnv extends IEnv = IEnv> extends AbstractScheduledTask<
    * `getTaskType()` has opted in.
    */
   protected override createRunRecorder(): TaskRunRecorder | null {
-    const database = this.env?.AccessBridgeDB;
+    const database = this.env?.ACCESS_BRIDGE_DB;
     return database ? createTaskRunRecorder(database) : null;
   }
 

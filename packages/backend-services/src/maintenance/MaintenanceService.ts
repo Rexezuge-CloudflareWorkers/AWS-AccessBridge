@@ -59,7 +59,7 @@ class MaintenanceService {
    * table says nothing about the others, so there is no reason to stop.
    */
   public async cleanupOrphanedData(): Promise<OrphanCleanupResult> {
-    const db: D1Queryable = this.env.AccessBridgeDB;
+    const db: D1Queryable = this.env.ACCESS_BRIDGE_DB;
 
     const steps: Array<[keyof OrphanCleanupCounts, () => Promise<number>]> = [
       ['dataCollectionConfig', () => new DataCollectionConfigDAO(db).deleteOrphaned()],
@@ -92,7 +92,7 @@ class MaintenanceService {
   }
 
   public async listTaskRuns(options: { taskType?: string; status?: string; limit?: number }): Promise<BackgroundTaskRun[]> {
-    const dao: BackgroundTaskRunDAO = new BackgroundTaskRunDAO(this.env.AccessBridgeDB);
+    const dao: BackgroundTaskRunDAO = new BackgroundTaskRunDAO(this.env.ACCESS_BRIDGE_DB);
     // Clamped in the service as well as at the route, because `Pagination` lives
     // in `backend-runtime` (Layer 1) and the DAO is in `backend-data` (Layer 2),
     // which must not import upward. The service is the layer that may.

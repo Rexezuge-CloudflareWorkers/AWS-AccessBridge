@@ -96,7 +96,7 @@ pnpm exec wrangler kv namespace create aws-access-bridge-kv
 pnpm exec wrangler secrets-store store create default --remote
 ```
 
-Copy the D1 `database_id`, the KV `id`, and the store ID from the outputs. (The deploy script also accepts namespaces titled `aws-access-bridge-AccessBridgeKV` or `AccessBridgeKV`, and will find/create the store named `default` automatically.)
+Copy the D1 `database_id`, the KV `id`, and the store ID from the outputs. (The deploy script also accepts namespaces titled `aws-access-bridge-ACCESS_BRIDGE_KV` or `ACCESS_BRIDGE_KV`, and will find/create the store named `default` automatically.)
 
 ### Step 3. Create `wrangler.jsonc`
 
@@ -142,7 +142,7 @@ When the vars are set they always take precedence; when unset, requests authenti
 ### Step 5. Apply database migrations
 
 ```bash
-pnpm exec wrangler d1 migrations apply --remote AccessBridgeDB
+pnpm exec wrangler d1 migrations apply --remote ACCESS_BRIDGE_DB
 ```
 
 You should see `0030_squash.sql` apply cleanly, followed by `0031`–`0034`. `wrangler d1 migrations apply` skips files already applied, so re-running it is safe.
@@ -203,7 +203,7 @@ Deployment variables: `WRANGLER_PATCH_JSON` (JSON object merged into the **top l
 
 ### Database backups (optional)
 
-A `Backup D1 Database` workflow exports `AccessBridgeDB` daily at 04:15 UTC to S3-compatible storage and/or WebDAV. Off until you configure a destination. Requires `BACKUP_ENCRYPTION_KEY` (**required** — the export carries addresses, audit rows and encrypted credentials) plus destination secrets: `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET` and/or `WEBDAV_URL` / `WEBDAV_USER` / `WEBDAV_PASSWORD`; optional `S3_ENDPOINT`, `S3_REGION`, `BACKUP_RETENTION_DAYS`, `WEBDAV_BASE_PATH`, `WEBDAV_VENDOR`. Run it once from the Actions tab to enable the schedule, and store backups **outside** your Cloudflare account. Full setup, restore, and Time Travel instructions: **[Database Backup, Restore, and Time Travel](./docs/db-backup-recovery.md)**.
+A `Backup D1 Database` workflow exports `ACCESS_BRIDGE_DB` daily at 04:15 UTC to S3-compatible storage and/or WebDAV. Off until you configure a destination. Requires `BACKUP_ENCRYPTION_KEY` (**required** — the export carries addresses, audit rows and encrypted credentials) plus destination secrets: `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET` and/or `WEBDAV_URL` / `WEBDAV_USER` / `WEBDAV_PASSWORD`; optional `S3_ENDPOINT`, `S3_REGION`, `BACKUP_RETENTION_DAYS`, `WEBDAV_BASE_PATH`, `WEBDAV_VENDOR`. Run it once from the Actions tab to enable the schedule, and store backups **outside** your Cloudflare account. Full setup, restore, and Time Travel instructions: **[Database Backup, Restore, and Time Travel](./docs/db-backup-recovery.md)**.
 
 ---
 

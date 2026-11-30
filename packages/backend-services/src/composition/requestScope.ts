@@ -41,16 +41,16 @@ function memoize<T>(fn: () => Promise<T>): () => Promise<T> {
   return async () => (pending ??= fn());
 }
 
-// `ServiceEnv.AccessBridgeKV` is optional because several services do not need
+// `ServiceEnv.ACCESS_BRIDGE_KV` is optional because several services do not need
 // it and the binding is not present in every environment, but chain walking and
 // the credential cache cannot work without it. Narrow once, here, with an
 // explicit error — a silent `undefined` would surface much later as a
 // confusing failure inside STS assume-role.
 function requireCredentialCacheKv(env: RequestScopeEnvShape): KVNamespace {
-  if (!env.AccessBridgeKV) {
-    throw new InternalServerError('The AccessBridgeKV binding is required for credential chain resolution but is not configured.');
+  if (!env.ACCESS_BRIDGE_KV) {
+    throw new InternalServerError('The ACCESS_BRIDGE_KV binding is required for credential chain resolution but is not configured.');
   }
-  return env.AccessBridgeKV;
+  return env.ACCESS_BRIDGE_KV;
 }
 
 /**
@@ -94,7 +94,7 @@ function createRequestScope(env: RequestScopeEnvShape): Container {
   scope.bind(Tokens.CredentialStoreService, () => new CredentialStoreService(env, undefined, keyProvider));
   scope.bind(
     Tokens.AssumeRoleService,
-    () => new AssumeRoleService({ ...env, AccessBridgeKV: requireCredentialCacheKv(env) }, undefined, chainService, identity),
+    () => new AssumeRoleService({ ...env, ACCESS_BRIDGE_KV: requireCredentialCacheKv(env) }, undefined, chainService, identity),
   );
   scope.bind(Tokens.CostService, () => new CostService(env, identity));
   scope.bind(Tokens.ResourceService, () => new ResourceService(env, identity));
@@ -117,7 +117,7 @@ function createRequestScope(env: RequestScopeEnvShape): Container {
   // `InternalRequestHelper` stays exported from `aws/` as the library an external
   // holder of `INTERNAL_REQUEST_HMAC_SECRET` would use.
   const replayTtlSeconds: number = Math.max(300, (ConfigurationManager.internal.getRequestTimeWindowMs(env) / 1000) * 2);
-  scope.bind(Tokens.ReplayGuard, () => new ReplayGuard(env.AccessBridgeKV, replayTtlSeconds));
+  scope.bind(Tokens.ReplayGuard, () => new ReplayGuard(env.ACCESS_BRIDGE_KV, replayTtlSeconds));
 
   return scope;
 }

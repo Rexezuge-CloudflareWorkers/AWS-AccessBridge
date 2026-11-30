@@ -11,7 +11,7 @@ vi.mock('@aws-access-bridge/backend-data/dao/UserAccessTokenDAO');
 const mockFetch = vi.fn();
 
 function tokenService() {
-  return new TokenService({ AccessBridgeDB: {} as never });
+  return new TokenService({ ACCESS_BRIDGE_DB: {} as never });
 }
 
 describe('TokenService', () => {

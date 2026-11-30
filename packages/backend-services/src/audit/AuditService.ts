@@ -18,7 +18,7 @@ class AuditService {
     observers?: IAuditObserver[],
   ) {
     this.registry =
-      observers === undefined ? AuditObserverRegistry.withDefaults(env.AccessBridgeDB) : AuditObserverRegistry.withObservers(observers);
+      observers === undefined ? AuditObserverRegistry.withDefaults(env.ACCESS_BRIDGE_DB) : AuditObserverRegistry.withObservers(observers);
   }
 
   public static resolveAction(method: string, path: string): string {
@@ -47,7 +47,7 @@ class AuditService {
   }
 
   public async queryLogs(filters: AuditLogQueryFilters, limit?: number, offset?: number): Promise<{ logs: AuditLog[]; total: number }> {
-    const dao: AuditLogDAO = new AuditLogDAO(this.env.AccessBridgeDB);
+    const dao: AuditLogDAO = new AuditLogDAO(this.env.ACCESS_BRIDGE_DB);
     return dao.query(filters, Pagination.limit(limit), Pagination.offset(offset));
   }
 }

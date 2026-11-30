@@ -20,7 +20,7 @@ class AuditLogCleanupTask extends AbstractPruningTask<AuditLogCleanupTaskEnv> {
 
 interface AuditLogCleanupTaskEnv extends IEnv {
   AUDIT_LOG_RETENTION_DAYS?: string;
-  AccessBridgeDB: D1Database;
+  ACCESS_BRIDGE_DB: D1Database;
 }
 
 export { AuditLogCleanupTask };

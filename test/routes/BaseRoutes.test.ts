@@ -55,7 +55,7 @@ function createContext(): ActivityContext<IEnv> {
       header: () => {},
     },
     env: {
-      AccessBridgeDB: { withSession: vi.fn().mockReturnValue({ mockSession: true }) },
+      ACCESS_BRIDGE_DB: { withSession: vi.fn().mockReturnValue({ mockSession: true }) },
     },
     get: vi.fn().mockReturnValue('user@example.com'),
     header: vi.fn(),

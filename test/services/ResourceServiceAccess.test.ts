@@ -17,7 +17,7 @@ function db(): never {
   return { prepare: () => chain } as never;
 }
 
-const ENV = { AccessBridgeDB: db() } as never;
+const ENV = { ACCESS_BRIDGE_DB: db() } as never;
 
 const OWNER = { userId: null, anchorEmail: 'user@example.com' };
 

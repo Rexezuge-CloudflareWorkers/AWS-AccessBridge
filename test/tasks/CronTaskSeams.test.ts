@@ -50,9 +50,9 @@ class StubTask extends CronTask<IEnv> {
  * Parameterised on the production `CollectionTaskEnv` rather than on a restatement of
  * it.
  *
- * The stub used to declare `{ AccessBridgeDB: D1Database } & Record<string, unknown>`,
+ * The stub used to declare `{ ACCESS_BRIDGE_DB: D1Database } & Record<string, unknown>`,
  * which satisfies the index signature and the database but is missing members the
- * constraint requires — the two `CREDENTIAL_*_ENCRYPTION_KEY_SECRET` bindings and `AccessBridgeKV`. Naming the
+ * constraint requires — the two `CREDENTIAL_*_ENCRYPTION_KEY_SECRET` bindings and `ACCESS_BRIDGE_KV`. Naming the
  * real type means a binding added to `CollectionTaskEnv` later is a compile error here
  * rather than a silently absent member, which is the difference between a double that
  * models the platform and one that models a moment of it.
@@ -83,7 +83,7 @@ function event(): ScheduledController {
 }
 
 function env(): IEnv {
-  return { AccessBridgeDB: {} } as unknown as IEnv;
+  return { ACCESS_BRIDGE_DB: {} } as unknown as IEnv;
 }
 
 describe('CronTask recorder seam', () => {
@@ -159,7 +159,7 @@ describe('AbstractCollectionTask template', () => {
     vi.mocked(BackgroundTaskRunDAO.prototype.startRun).mockResolvedValue('run-3');
     vi.mocked(BackgroundTaskRunDAO.prototype.succeedRun).mockResolvedValue(undefined);
 
-    await new StubCollectionTask().handle(event(), { AccessBridgeDB: {} } as unknown as CollectionTaskEnv, {} as ExecutionContext);
+    await new StubCollectionTask().handle(event(), { ACCESS_BRIDGE_DB: {} } as unknown as CollectionTaskEnv, {} as ExecutionContext);
     expect(DataCollectionConfigDAO.prototype.updateLastCollectedTime).toHaveBeenCalledTimes(2);
     expect(BackgroundTaskRunDAO.prototype.succeedRun).toHaveBeenCalledWith('run-3', expect.objectContaining({ itemsProcessed: 4 }));
   });
@@ -168,7 +168,7 @@ describe('AbstractCollectionTask template', () => {
     vi.mocked(DataCollectionConfigDAO.prototype.getPrincipalArnsNeedingCollection).mockResolvedValue([]);
     vi.mocked(BackgroundTaskRunDAO.prototype.startRun).mockResolvedValue('run-4');
     vi.mocked(BackgroundTaskRunDAO.prototype.succeedRun).mockResolvedValue(undefined);
-    await new StubCollectionTask().handle(event(), { AccessBridgeDB: {} } as unknown as CollectionTaskEnv, {} as ExecutionContext);
+    await new StubCollectionTask().handle(event(), { ACCESS_BRIDGE_DB: {} } as unknown as CollectionTaskEnv, {} as ExecutionContext);
     expect(createRequestScope).not.toHaveBeenCalled();
   });
 });

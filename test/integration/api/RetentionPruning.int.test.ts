@@ -14,11 +14,11 @@ import { BackgroundTaskRunDAO } from '@aws-access-bridge/backend-data/dao/Backgr
  */
 describe('Retention pruning against real D1', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   async function insertAuditLog(logId: string, timestamp: number): Promise<void> {
-    await env.AccessBridgeDB.prepare(
+    await env.ACCESS_BRIDGE_DB.prepare(
       `INSERT INTO audit_logs (log_id, timestamp, user_email, action, method, path, status_code) VALUES (?, ?, 'u', 'A', 'GET', '/x', 200)`,
     )
       .bind(logId, timestamp)
@@ -26,7 +26,7 @@ describe('Retention pruning against real D1', () => {
   }
 
   it('prunes expired audit logs but keeps the retention-boundary row', async () => {
-    const dao = new AuditLogDAO(env.AccessBridgeDB as never);
+    const dao = new AuditLogDAO(env.ACCESS_BRIDGE_DB as never);
     const now = 1_800_000_000;
     await insertAuditLog('old-1', now - 30);
     await insertAuditLog('old-2', now - 20);
@@ -36,21 +36,21 @@ describe('Retention pruning against real D1', () => {
 
     const deleted: number = await dao.deleteOlderThanBatch(now, 50);
     expect(deleted).toBe(3);
-    const remaining = await env.AccessBridgeDB.prepare('SELECT log_id FROM audit_logs ORDER BY log_id').all<{ log_id: string }>();
+    const remaining = await env.ACCESS_BRIDGE_DB.prepare('SELECT log_id FROM audit_logs ORDER BY log_id').all<{ log_id: string }>();
     expect(remaining.results.map((row) => row.log_id)).toEqual(['boundary', 'fresh']);
   });
 
   it('prunes expired task runs but keeps the retention-boundary row', async () => {
-    const dao = new BackgroundTaskRunDAO(env.AccessBridgeDB as never);
+    const dao = new BackgroundTaskRunDAO(env.ACCESS_BRIDGE_DB as never);
     const now = 1_800_000_000;
     for (let i = 0; i < 3; i++) {
-      await env.AccessBridgeDB.prepare(
+      await env.ACCESS_BRIDGE_DB.prepare(
         `INSERT INTO background_task_runs (run_id, task_type, status, items_processed, items_failed, started_at, created_at) VALUES (?, 't', 'success', 0, 0, ?, ?)`,
       )
         .bind(`old-${i}`, now - 10, now - 10)
         .run();
     }
-    await env.AccessBridgeDB.prepare(
+    await env.ACCESS_BRIDGE_DB.prepare(
       `INSERT INTO background_task_runs (run_id, task_type, status, items_processed, items_failed, started_at, created_at) VALUES ('boundary', 't', 'success', 0, 0, ?, ?)`,
     )
       .bind(now, now)
@@ -58,19 +58,19 @@ describe('Retention pruning against real D1', () => {
 
     const deleted: number = await dao.deleteOlderThanBatch(now, 50);
     expect(deleted).toBe(3);
-    const remaining = await env.AccessBridgeDB.prepare('SELECT run_id FROM background_task_runs').all<{ run_id: string }>();
+    const remaining = await env.ACCESS_BRIDGE_DB.prepare('SELECT run_id FROM background_task_runs').all<{ run_id: string }>();
     expect(remaining.results.map((row) => row.run_id)).toEqual(['boundary']);
   });
 
   it('honours the batch size over the prunable rows', async () => {
-    const dao = new AuditLogDAO(env.AccessBridgeDB as never);
+    const dao = new AuditLogDAO(env.ACCESS_BRIDGE_DB as never);
     const now = 1_800_000_000;
     for (let i = 0; i < 5; i++) {
       await insertAuditLog(`batch-old-${i}`, now - 10);
     }
     const deleted: number = await dao.deleteOlderThanBatch(now, 2);
     expect(deleted).toBe(2);
-    const remaining = await env.AccessBridgeDB.prepare(`SELECT COUNT(*) AS c FROM audit_logs WHERE log_id LIKE 'batch-old-%'`).first<{
+    const remaining = await env.ACCESS_BRIDGE_DB.prepare(`SELECT COUNT(*) AS c FROM audit_logs WHERE log_id LIKE 'batch-old-%'`).first<{
       c: number;
     }>();
     expect(remaining?.c).toBe(3);

@@ -1,44 +1,14 @@
-# v7-1788436711
+# A thin caller: the pipeline lives in Rexezuge-CloudflareWorkers/SDK/.github/workflows/version-update.yml (tag v1).
+# Jobs switch on .rexezuge.jsonc features; change behaviour there or in the SDK, not here.
 name: Scheduled Version Update
 
 on:
   schedule:
     - cron: '0 0 1,15 * *'
-
-permissions:
-  contents: write
+  workflow_dispatch:
 
 jobs:
-  update-version:
-    if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: true
-
-      - name: Write Current Unix Timestamp
-        run: date +%s > .github/.version
-
-      - name: Commit and Push
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add .github/.version
-
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-
-          git commit -m "CHORE: Version Update"
-
-          for i in {1..3}; do
-            if git push; then
-              break
-            fi
-            if [ $i -lt 3 ]; then sleep 10; else exit 1; fi
-          done
+  version-update:
+    permissions:
+      contents: write
+    uses: Rexezuge-CloudflareWorkers/SDK/.github/workflows/version-update.yml@v1

@@ -117,7 +117,7 @@ function d1Session(): D1DatabaseSession {
 
 function createEnv(overrides: Partial<Env> = {}): Env {
   return {
-    AccessBridgeDB: d1Session(),
+    ACCESS_BRIDGE_DB: d1Session(),
     DEMO_MODE: 'false',
     TEAM_DOMAIN: 'https://team.example.com',
     POLICY_AUD: 'policy-aud',
@@ -382,7 +382,7 @@ describe('MiddlewareHandlers', () => {
       // them, which is the failure mode of pinning an assertion to a fake's shape
       // rather than to its identity. The claim is "the DAO was handed the session this
       // app was configured with", so that is what is asserted.
-      expect(auditLogConstructorSpy).toHaveBeenCalledWith(env.AccessBridgeDB);
+      expect(auditLogConstructorSpy).toHaveBeenCalledWith(env.ACCESS_BRIDGE_DB);
       expect(auditLogCreateSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           userEmail: 'user@example.com',

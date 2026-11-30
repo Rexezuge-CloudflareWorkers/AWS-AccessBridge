@@ -47,7 +47,7 @@ class CostDataCollectionTask extends AbstractCollectionTask<CostDataCollectionTa
     const costExplorer = scope.get(Tokens.CostExplorerService);
     // Metered: this DAO writes one row per period per account inside the cron's
     // fan-out, which is exactly the spend the counter exists to bound.
-    const costDataDAO = new CostDataDAO(env.AccessBridgeDB, this.meter);
+    const costDataDAO = new CostDataDAO(env.ACCESS_BRIDGE_DB, this.meter);
 
     const { startDate, endDate } = MoneyUtil.lookbackWindow(lookbackDays);
 

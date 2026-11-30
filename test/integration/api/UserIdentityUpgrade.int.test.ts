@@ -144,7 +144,7 @@ describe('0032 user identity upgrade on a populated database', () => {
   let after: Record<string, number>;
 
   beforeAll(async () => {
-    db = env.AccessBridgeDB;
+    db = env.ACCESS_BRIDGE_DB;
     expect(migrationFileNames()).toContain(LAST_PRE_IDENTITY_MIGRATION);
     expect(migrationFileNames()).toContain(IDENTITY_MIGRATION);
 

@@ -32,7 +32,7 @@ type AuthenticatedEnv = Env & {
   DEV_AUTH_EMAIL?: string;
   TEAM_DOMAIN?: string;
   POLICY_AUD?: string;
-  AccessBridgeDB: D1DatabaseSession;
+  ACCESS_BRIDGE_DB: D1DatabaseSession;
 };
 
 /**

@@ -27,23 +27,23 @@ class TeamService {
 
   public async createTeam(teamName: string, createdBy: string): Promise<Team> {
     if (!teamName?.trim()) throw new BadRequestError('Missing required field: teamName.');
-    const teamsDAO: TeamsDAO = new TeamsDAO(this.env.AccessBridgeDB);
+    const teamsDAO: TeamsDAO = new TeamsDAO(this.env.ACCESS_BRIDGE_DB);
     return teamsDAO.createTeam(teamName.trim(), createdBy);
   }
 
   public async deleteTeam(teamId: string): Promise<void> {
     if (!teamId) throw new BadRequestError('Missing required field: teamId.');
     if (teamId === DEFAULT_TEAM_ID) throw new BadRequestError('Cannot delete the default team.');
-    await new TeamsDAO(this.env.AccessBridgeDB).deleteTeam(teamId);
+    await new TeamsDAO(this.env.ACCESS_BRIDGE_DB).deleteTeam(teamId);
   }
 
   public async listTeams(): Promise<Team[]> {
-    return new TeamsDAO(this.env.AccessBridgeDB).listTeams();
+    return new TeamsDAO(this.env.ACCESS_BRIDGE_DB).listTeams();
   }
 
   public async updateTeamName(teamId: string, teamName: string): Promise<void> {
     if (!teamId || !teamName?.trim()) throw new BadRequestError('Missing required fields.');
-    await new TeamsDAO(this.env.AccessBridgeDB).updateTeamName(teamId, teamName.trim());
+    await new TeamsDAO(this.env.ACCESS_BRIDGE_DB).updateTeamName(teamId, teamName.trim());
   }
 
   /**
@@ -59,8 +59,8 @@ class TeamService {
     // Provision first: `team_members.user_email` is a foreign key onto
     // `user_metadata`, and an admin routinely adds someone who has not signed
     // in yet.
-    await new UserMetadataDAO(this.env.AccessBridgeDB).ensureUserEmailExists(owner.anchorEmail);
-    const added: number = await new TeamMembersDAO(this.env.AccessBridgeDB).addMember(teamId, owner, role);
+    await new UserMetadataDAO(this.env.ACCESS_BRIDGE_DB).ensureUserEmailExists(owner.anchorEmail);
+    const added: number = await new TeamMembersDAO(this.env.ACCESS_BRIDGE_DB).addMember(teamId, owner, role);
     if (added === 0) {
       throw new ConflictError('That user is already a member of this team.');
     }
@@ -69,7 +69,7 @@ class TeamService {
   public async removeMember(teamId: string, userEmail: string): Promise<void> {
     if (!teamId || !userEmail) throw new BadRequestError('Missing required fields.');
     const owner = await this.ownerFor(userEmail);
-    const membersDAO = new TeamMembersDAO(this.env.AccessBridgeDB);
+    const membersDAO = new TeamMembersDAO(this.env.ACCESS_BRIDGE_DB);
     const currentRole: string | null = await membersDAO.getMemberRole(teamId, owner);
     if (currentRole === null) {
       throw new NotFoundError('That user is not a member of this team.');
@@ -83,13 +83,13 @@ class TeamService {
 
   public async listMembers(teamId: string): Promise<TeamMember[]> {
     if (!teamId) throw new BadRequestError('Missing required parameter: teamId.');
-    return new TeamMembersDAO(this.env.AccessBridgeDB).getMembersByTeam(teamId);
+    return new TeamMembersDAO(this.env.ACCESS_BRIDGE_DB).getMembersByTeam(teamId);
   }
 
   public async updateMemberRole(teamId: string, userEmail: string, role: string): Promise<void> {
     if (!teamId || !userEmail || !role) throw new BadRequestError('Missing required fields.');
     const owner = await this.ownerFor(userEmail);
-    const membersDAO = new TeamMembersDAO(this.env.AccessBridgeDB);
+    const membersDAO = new TeamMembersDAO(this.env.ACCESS_BRIDGE_DB);
     const currentRole: string | null = await membersDAO.getMemberRole(teamId, owner);
     if (currentRole === null) {
       throw new NotFoundError('That user is not a member of this team.');
@@ -105,21 +105,21 @@ class TeamService {
 
   public async addAccount(teamId: string, awsAccountId: string): Promise<void> {
     if (!teamId || !awsAccountId) throw new BadRequestError('Missing required fields.');
-    const accountsDAO = new AwsAccountsDAO(this.env.AccessBridgeDB);
+    const accountsDAO = new AwsAccountsDAO(this.env.ACCESS_BRIDGE_DB);
     if (!(await accountsDAO.accountExists(awsAccountId))) {
       throw new NotFoundError('That AWS account is not connected to this deployment.');
     }
-    await new TeamAccountsDAO(this.env.AccessBridgeDB).addAccountToTeam(teamId, awsAccountId);
+    await new TeamAccountsDAO(this.env.ACCESS_BRIDGE_DB).addAccountToTeam(teamId, awsAccountId);
   }
 
   public async removeAccount(teamId: string, awsAccountId: string): Promise<void> {
     if (!teamId || !awsAccountId) throw new BadRequestError('Missing required fields.');
-    await new TeamAccountsDAO(this.env.AccessBridgeDB).removeAccountFromTeam(teamId, awsAccountId);
+    await new TeamAccountsDAO(this.env.ACCESS_BRIDGE_DB).removeAccountFromTeam(teamId, awsAccountId);
   }
 
   public async listAccounts(teamId: string): Promise<string[]> {
     if (!teamId) throw new BadRequestError('Missing required parameter: teamId.');
-    return new TeamAccountsDAO(this.env.AccessBridgeDB).getAccountsByTeam(teamId);
+    return new TeamAccountsDAO(this.env.ACCESS_BRIDGE_DB).getAccountsByTeam(teamId);
   }
 
   /**

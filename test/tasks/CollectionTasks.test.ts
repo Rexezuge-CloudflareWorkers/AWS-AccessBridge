@@ -113,8 +113,8 @@ const INVENTORY_REGIONS = ['us-east-1', 'eu-west-1'];
 // type satisfies either.
 function taskEnv(): CollectionTaskEnv {
   return {
-    AccessBridgeDB: {},
-    AccessBridgeKV: {},
+    ACCESS_BRIDGE_DB: {},
+    ACCESS_BRIDGE_KV: {},
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     INVENTORY_REGIONS: INVENTORY_REGIONS.join(','),

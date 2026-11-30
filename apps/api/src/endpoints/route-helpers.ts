@@ -13,11 +13,11 @@ import { DEFAULT_DEMO_MODE } from '@aws-access-bridge/shared/constants';
  * Route reads through a first-replica session, for read-your-writes.
  *
  * Delegates to `createD1SessionEnv`, which was duplicated here inline. Takes a
- * loose env shape because `IEnv.AccessBridgeDB` is already narrowed to
+ * loose env shape because `IEnv.ACCESS_BRIDGE_DB` is already narrowed to
  * `D1DatabaseSession` by the route base.
  */
-function withUnconstrainedD1Session<TEnv extends { AccessBridgeDB: D1Database | D1DatabaseSession }>(env: TEnv): TEnv {
-  return createD1SessionEnv(env as unknown as { AccessBridgeDB: D1Database }) as unknown as TEnv;
+function withUnconstrainedD1Session<TEnv extends { ACCESS_BRIDGE_DB: D1Database | D1DatabaseSession }>(env: TEnv): TEnv {
+  return createD1SessionEnv(env as unknown as { ACCESS_BRIDGE_DB: D1Database }) as unknown as TEnv;
 }
 
 function isDemoModeEnv(env: unknown): boolean {

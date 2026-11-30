@@ -36,7 +36,7 @@ const PRINCIPAL = 'arn:aws:iam::123456789012:role/Dev';
 
 function secretsEnv() {
   return {
-    AccessBridgeKV: {},
+    ACCESS_BRIDGE_KV: {},
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     INTERNAL_REQUEST_HMAC_SECRET: { get: vi.fn().mockResolvedValue('hmac-secret') },

@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/@rexezuge/tooling/schema/manifest.schema.json",
+  "name": "aws-access-bridge",
+  "scope": "@aws-access-bridge",
+  "features": {
+    // The SPA is embedded in the API worker as assets and also deployed to Pages, which proxies to the worker.
+    "web": { "pages": true, "spaShell": true, "pagesProject": "aws-access-bridge-web" },
+    "d1": { "binding": "ACCESS_BRIDGE_DB", "database": "aws-access-bridge-db", "migrationsDir": "migrations" },
+    // The one namespace the worker owns: the pre-assumed credential cache.
+    "kv": { "bindings": ["ACCESS_BRIDGE_KV"], "namespaceNames": { "ACCESS_BRIDGE_KV": "aws-access-bridge-kv" } },
+    "background": true,
+    "backupD1": true,
+    "durableObjects": ["CronTasksWorker"],
+    "workflows": ["CollectionWorkflow"],
+  },
+  "layers": [
+    { "name": "shared", "dir": "packages/shared", "mayImport": [] },
+    { "name": "backend-runtime", "dir": "packages/backend-runtime", "mayImport": ["shared"] },
+    { "name": "backend-data", "dir": "packages/backend-data", "mayImport": ["shared"] },
+    { "name": "provider-clients", "dir": "packages/provider-clients", "mayImport": ["shared"] },
+    {
+      "name": "backend-services",
+      "dir": "packages/backend-services",
+      "mayImport": ["shared", "backend-runtime", "backend-data", "provider-clients"],
+    },
+    {
+      "name": "background",
+      "dir": "apps/background",
+      "mayImport": ["shared", "backend-runtime", "backend-data", "provider-clients", "backend-services"],
+    },
+    {
+      "name": "api",
+      "dir": "apps/api",
+      "mayImport": ["shared", "backend-runtime", "backend-services", "background", "contracts"],
+      "typeOnly": ["backend-data"],
+      "http": true,
+    },
+    // The endpoints the SPA and the worker share: zod and @rexezuge/contracts only.
+    { "name": "contracts", "dir": "packages/contracts", "mayImport": [] },
+    // The SPA keeps its own copy of the shared types and helpers it needs (thirteen files import `shared`).
+    { "name": "web", "dir": "apps/web", "mayImport": ["shared", "contracts"], "browser": true },
+  ],
+  "quality": {
+    // The repo's current floor (vitest.config.mts), never lowered.
+    "coverage": { "lines": 94, "branches": 83, "functions": 94, "statements": 94 },
+  },
+}

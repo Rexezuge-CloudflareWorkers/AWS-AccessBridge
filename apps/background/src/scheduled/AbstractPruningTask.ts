@@ -18,7 +18,7 @@ abstract class AbstractPruningTask<TEnv extends IEnv> extends CronTask<TEnv> {
   }
 
   protected async handleScheduledTask(_event: ScheduledController, env: TEnv, _ctx: ExecutionContext): Promise<TaskRunSummary> {
-    const db: D1Database = (env as unknown as { AccessBridgeDB: D1Database }).AccessBridgeDB;
+    const db: D1Database = (env as unknown as { ACCESS_BRIDGE_DB: D1Database }).ACCESS_BRIDGE_DB;
     const retentionDays: number = this.getRetentionDays(env);
     const cutoff: number = TimestampUtil.getCurrentUnixTimestampInSeconds() - retentionDays * 86_400;
     const batchSize: number = this.getBatchSize(env);

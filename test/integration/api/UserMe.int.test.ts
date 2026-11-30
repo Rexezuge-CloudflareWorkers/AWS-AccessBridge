@@ -4,7 +4,7 @@ import { applyMigrations } from '../helpers/migrations';
 
 describe('User profile endpoints', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   it('returns the dev auth email for GET /user/me', async () => {
