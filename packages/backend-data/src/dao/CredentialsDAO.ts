@@ -1,8 +1,8 @@
 import { ForbiddenError, InternalServerError, NotFoundError } from '@rexezuge/errors';
 import { Credential, CredentialChain, CredentialInternal } from '@aws-access-bridge/shared/model';
-import { decryptDataField, encryptData } from '../crypto/aes-gcm';
 import type { D1Queryable } from '../utils';
-import { EncryptedDAO } from './BaseDAO';
+import { EncryptedDAO } from '@rexezuge/d1';
+import { billedRowsForTable } from '../constants/d1/billedRows';
 
 import { log } from '@aws-access-bridge/shared/utils/Logger';
 /**
@@ -21,8 +21,16 @@ class CredentialsDAO extends EncryptedDAO {
   protected readonly principalTrustChainLimit: number;
 
   constructor(database: D1Queryable, encryptionKeys: readonly string[], principalTrustChainLimit: number) {
-    super(database, encryptionKeys);
+    super(database, encryptionKeys, undefined, { billedRowsForTable });
     this.principalTrustChainLimit = principalTrustChainLimit;
+  }
+
+  /**
+   * One optional column: an absent envelope is a normal answer (a bare relationship row has none), an envelope no key
+   * authenticates is corruption or an unrotated key and fails closed through the kit's `open`.
+   */
+  private openField(ciphertext: string | undefined, iv: string | undefined): Promise<string | undefined> {
+    return ciphertext && iv ? this.open({ ciphertext, iv }) : Promise.resolve(undefined);
   }
 
   public async getCredentialByPrincipalArn(principalArn: string): Promise<Credential> {
@@ -44,8 +52,7 @@ class CredentialsDAO extends EncryptedDAO {
       throw new NotFoundError('No credentials are stored for this principal.');
     }
 
-    const keys = this.encryptionKeys;
-    // A relationship-only row carries no ciphertext at all, so `decryptDataField`
+    // A relationship-only row carries no ciphertext at all, so `openField`
     // answers `undefined` for an absent envelope and throws only when an envelope
     // is present but no key authenticates it.
     return {
@@ -54,13 +61,9 @@ class CredentialsDAO extends EncryptedDAO {
       // Each field falls back through the key chain independently: a row rewritten
       // since the per-feature split has all three on the current key, a row
       // untouched since has all three on the legacy one.
-      accessKeyId: await decryptDataField(result.encrypted_access_key_id, result.salt, keys),
-      secretAccessKey: await decryptDataField(
-        result.encrypted_secret_access_key,
-        resolveIv(result.salt_secret_access_key, result.salt),
-        keys,
-      ),
-      sessionToken: await decryptDataField(result.encrypted_session_token, resolveIv(result.salt_session_token, result.salt), keys),
+      accessKeyId: await this.openField(result.encrypted_access_key_id, result.salt),
+      secretAccessKey: await this.openField(result.encrypted_secret_access_key, resolveIv(result.salt_secret_access_key, result.salt)),
+      sessionToken: await this.openField(result.encrypted_session_token, resolveIv(result.salt_session_token, result.salt)),
     };
   }
 
@@ -120,10 +123,9 @@ class CredentialsDAO extends EncryptedDAO {
     // subkey. `encryptData` generates each IV, and each travels with its own
     // ciphertext into its own column.
     // Always the surface's own key: this is what upgrades a legacy row.
-    const key = this.encryptionKey;
-    const encryptedAccessKeyId = await encryptData(accessKeyId, key);
-    const encryptedSecretAccessKey = await encryptData(secretAccessKey, key);
-    const encryptedSessionToken = sessionToken ? await encryptData(sessionToken, key) : null;
+    const encryptedAccessKeyId = await this.seal(accessKeyId);
+    const encryptedSecretAccessKey = await this.seal(secretAccessKey);
+    const encryptedSessionToken = sessionToken ? await this.seal(sessionToken) : null;
     await this.run(
       `INSERT INTO credentials (
            principal_arn, encrypted_access_key_id, encrypted_secret_access_key, encrypted_session_token,
@@ -139,9 +141,9 @@ class CredentialsDAO extends EncryptedDAO {
            salt_session_token = excluded.salt_session_token`,
       [
         principalArn,
-        encryptedAccessKeyId.encrypted,
-        encryptedSecretAccessKey.encrypted,
-        encryptedSessionToken?.encrypted || null,
+        encryptedAccessKeyId.ciphertext,
+        encryptedSecretAccessKey.ciphertext,
+        encryptedSessionToken?.ciphertext || null,
         encryptedAccessKeyId.iv,
         encryptedSecretAccessKey.iv,
         encryptedSessionToken?.iv || null,

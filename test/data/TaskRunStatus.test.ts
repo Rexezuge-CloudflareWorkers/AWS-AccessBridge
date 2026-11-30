@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { BackgroundTaskRunDAO } from '@aws-access-bridge/backend-data/dao';
+import { BackgroundTaskRunDAO } from '@rexezuge/d1';
 import type { D1Queryable } from '@aws-access-bridge/backend-data/utils';
 
 /**
@@ -27,24 +27,21 @@ function recordingDatabase(): { database: D1Queryable; statements: Array<{ sql: 
 }
 
 describe('BackgroundTaskRunDAO.skipRun', () => {
-  it('writes the skipped status and keeps the reason', async () => {
-    // `skipped` was a status on the model with nothing writing it, so an operator
-    // asking "did the nightly job have anything to do?" read `success` — a claim
-    // about work done rather than work found. `error_message` carries the reason
-    // so the status is not the whole answer; it is nullable in the schema because
-    // most statuses have none, not because this one does.
+  it('writes the skipped status and keeps the reason as the run summary', async () => {
+    // `skipped` is a status nothing used to write, so "did the nightly job have anything to do?" read `success`. The kit's
+    // DAO stores the reason in `summary` (this repository used to put it in `error_message`, which made a skipped tick read
+    // as an error on the task-runs screen) and leaves `error_message` untouched.
     const { database, statements } = recordingDatabase();
     await new BackgroundTaskRunDAO(database).skipRun('run-7', 'nothing due');
 
     expect(statements).toHaveLength(1);
     const [statement] = statements;
     expect(statement.sql).toContain("status = 'skipped'");
+    expect(statement.sql).toContain('summary = ?');
+    expect(statement.sql).not.toContain('error_message');
     expect(statement.sql).toContain('completed_at = ?');
     expect(statement.binds[0]).toBe('nothing due');
-    // Binding order is the whole reason to pin this: swapping the reason and the
-    // timestamp writes a real timestamp into `error_message` and a `null` into a
-    // `NOT NULL`-in-practice column, and only an operator reading the run table
-    // would ever notice.
+    // Binding order is the whole reason to pin this: swapping the reason and the timestamp writes a timestamp into `summary`.
     expect(typeof statement.binds[1]).toBe('number');
     expect(statement.binds[2]).toBe('run-7');
   });

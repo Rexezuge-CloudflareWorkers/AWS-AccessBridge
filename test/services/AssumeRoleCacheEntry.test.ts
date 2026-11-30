@@ -43,7 +43,7 @@ describe('AssumeRoleService.assumeRoleChain cache entries', () => {
   });
 
   function service(): AssumeRoleService {
-    return new AssumeRoleService({ AccessBridgeDB: db(), AccessBridgeKV: {} } as never);
+    return new AssumeRoleService({ ACCESS_BRIDGE_DB: db(), ACCESS_BRIDGE_KV: {} } as never);
   }
 
   /**

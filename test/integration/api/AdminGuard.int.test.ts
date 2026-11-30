@@ -2,6 +2,9 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { applyMigrations } from '../helpers/migrations';
 
+// The origin guard refuses a `/user/*` mutation with no Origin (the worker is reached same-origin by the SPA).
+const ORIGIN = 'http://localhost';
+
 // Offline-safe guard matrix: test@example.com is not a super-admin
 // (see UserMe.int.test.ts), so every /user/admin/* route must 403
 // (`IAdminActivityAPIRoute` throws `ForbiddenError`) before touching
@@ -12,7 +15,7 @@ import { applyMigrations } from '../helpers/migrations';
 // genuinely unauthenticated.
 describe('Admin guard + programmatic auth matrix', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   const adminCalls: Array<{ method: string; path: string; body?: unknown }> = [
@@ -39,7 +42,7 @@ describe('Admin guard + programmatic auth matrix', () => {
     it(`403s non-super-admin ${call.method} ${call.path}`, async () => {
       const response: Response = await SELF.fetch(`http://localhost${call.path}`, {
         method: call.method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
         body: call.body ? JSON.stringify(call.body) : undefined,
       });
       expect(response.status).toBe(403);

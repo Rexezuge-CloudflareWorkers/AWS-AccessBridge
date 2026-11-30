@@ -11,7 +11,7 @@ import { StsService } from '@aws-access-bridge/backend-services/aws/sts';
 import { ConsoleService } from '@aws-access-bridge/backend-services/aws/console';
 import { InternalRequestHelper } from '@aws-access-bridge/backend-services/aws/InternalRequestHelper';
 import { ForbiddenError } from '@rexezuge/errors';
-import { createRouteContext } from '../helpers/route-context';
+import { createRouteContext, handleRoute } from '../helpers/route-context';
 
 vi.mock('@aws-access-bridge/backend-data/dao/AssumableRolesDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/CredentialsCacheDAO');
@@ -36,7 +36,7 @@ const PRINCIPAL = 'arn:aws:iam::123456789012:role/Dev';
 
 function secretsEnv() {
   return {
-    AccessBridgeKV: {},
+    ACCESS_BRIDGE_KV: {},
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     INTERNAL_REQUEST_HMAC_SECRET: { get: vi.fn().mockResolvedValue('hmac-secret') },
@@ -73,14 +73,14 @@ describe('AssumeRoleRoute', () => {
       expiration: '2025-01-01T00:00:00Z',
     });
     const c = createRouteContext({ method: 'POST', body: { principalArn: PRINCIPAL }, env: secretsEnv() });
-    await new AssumeRoleRoute({} as never).handle(c as never);
+    await handleRoute(new AssumeRoleRoute({} as never), c);
     expect(StsService.prototype.assumeRole).toHaveBeenCalled();
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ accessKeyId: 'ASIA', sessionToken: 'tok' }));
   });
 
   it('rejects missing principal ARNs', async () => {
     const c = createRouteContext({ method: 'POST', body: {}, env: secretsEnv() });
-    await new AssumeRoleRoute({} as never).handle(c as never);
+    await handleRoute(new AssumeRoleRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'BadRequest' }) }), 400);
   });
 
@@ -106,7 +106,7 @@ describe('AssumeRoleRoute', () => {
     });
 
     const c = createRouteContext({ method: 'POST', body: { principalArn: pathed }, env: secretsEnv() });
-    await new AssumeRoleRoute({} as never).handle(c as never);
+    await handleRoute(new AssumeRoleRoute({} as never), c);
 
     expect(AssumableRolesDAO.prototype.verifyUserHasAccessToRole).toHaveBeenCalledWith(
       expect.anything(),
@@ -129,7 +129,7 @@ describe('GenerateConsoleUrlRoute', () => {
       body: { accessKeyId: 'AKIA', secretAccessKey: 's', destinationRegion: 'eu-west-1' },
       env: secretsEnv(),
     });
-    await new GenerateConsoleUrlRoute({} as never).handle(c);
+    await handleRoute(new GenerateConsoleUrlRoute({} as never), c);
     expect(ConsoleService.prototype.getSigninToken).toHaveBeenCalledWith('AKIA', 's', undefined);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('signin.aws.amazon.com') }));
   });
@@ -161,7 +161,7 @@ describe('FederateRoute', () => {
       url: 'https://example.com/user/aws/federate?awsAccountId=123456789012&role=Dev',
       env: secretsEnv(),
     });
-    await new FederateRoute({} as never).handle(c as never);
+    await handleRoute(new FederateRoute({} as never), c);
     // One service call, not two HMAC-signed loopback fetches: the federation
     // no longer serializes credentials through the network stack, and the
     // audit trail holds one entry instead of three.
@@ -181,14 +181,14 @@ describe('FederateRoute', () => {
       url: 'https://example.com/user/aws/federate?awsAccountId=123456789012&role=Dev',
       env: secretsEnv(),
     });
-    await new FederateRoute({} as never).handle(c as never);
+    await handleRoute(new FederateRoute({} as never), c);
     expect(ConsoleService.prototype.getSigninToken).not.toHaveBeenCalled();
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'Forbidden' }) }), 403);
   });
 
   it('rejects missing query parameters', async () => {
     const c = createRouteContext({ url: 'https://example.com/user/aws/federate', env: secretsEnv() });
-    await new FederateRoute({} as never).handle(c as never);
+    await handleRoute(new FederateRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'BadRequest' }) }), 400);
   });
 });

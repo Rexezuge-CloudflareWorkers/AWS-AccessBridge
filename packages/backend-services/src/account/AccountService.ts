@@ -40,7 +40,7 @@ class AccountService {
     if (nickname.length > 255) {
       throw new BadRequestError('Nickname cannot exceed 255 characters.');
     }
-    const accountsDAO = new AwsAccountsDAO(this.env.AccessBridgeDB);
+    const accountsDAO = new AwsAccountsDAO(this.env.ACCESS_BRIDGE_DB);
     await accountsDAO.ensureAccountExists(awsAccountId);
     await accountsDAO.setAccountNickname(awsAccountId, nickname.trim());
     return { accountId: awsAccountId, nickname: nickname.trim() };
@@ -53,7 +53,7 @@ class AccountService {
     if (!isAwsAccountId(awsAccountId)) {
       throw new BadRequestError(AWS_ACCOUNT_ID_ERROR_MESSAGE);
     }
-    const accountsDAO = new AwsAccountsDAO(this.env.AccessBridgeDB);
+    const accountsDAO = new AwsAccountsDAO(this.env.ACCESS_BRIDGE_DB);
     // No `ensureAccountExists` here: removing a nickname from an unknown account
     // would create the very row the caller is trying to clear, leaving a
     // phantom account visible in admin listings.
@@ -62,7 +62,7 @@ class AccountService {
   }
 
   public async getRoleConfig(awsAccountId: string, roleName: string): Promise<RoleConfig | undefined> {
-    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.AccessBridgeDB);
+    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.ACCESS_BRIDGE_DB);
     return roleConfigsDAO.getRoleConfig(awsAccountId, roleName);
   }
 
@@ -76,8 +76,8 @@ class AccountService {
     if (!awsAccountId || !roleName) {
       throw new BadRequestError('Missing required fields.');
     }
-    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.AccessBridgeDB);
-    const accountsDAO: AwsAccountsDAO = new AwsAccountsDAO(this.env.AccessBridgeDB);
+    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.ACCESS_BRIDGE_DB);
+    const accountsDAO: AwsAccountsDAO = new AwsAccountsDAO(this.env.ACCESS_BRIDGE_DB);
 
     await accountsDAO.ensureAccountExists(awsAccountId);
     await roleConfigsDAO.setRoleConfig(awsAccountId, roleName, destinationPath, destinationRegion, roleSessionDurationSeconds);
@@ -87,7 +87,7 @@ class AccountService {
     if (!awsAccountId || !roleName) {
       throw new BadRequestError('Missing required fields.');
     }
-    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.AccessBridgeDB);
+    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.ACCESS_BRIDGE_DB);
     await roleConfigsDAO.deleteRoleConfig(awsAccountId, roleName);
   }
 

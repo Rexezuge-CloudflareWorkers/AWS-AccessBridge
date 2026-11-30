@@ -46,7 +46,7 @@ class ResourceInventoryCollectionTask extends AbstractCollectionTask<ResourceInv
     const regions = ConfigurationManager.resource.getInventoryRegions(env);
     // Metered: one write per discovered resource per account per region, the
     // largest fan-out in the repository.
-    const resourceDAO = new ResourceInventoryDAO(env.AccessBridgeDB, this.meter);
+    const resourceDAO = new ResourceInventoryDAO(env.ACCESS_BRIDGE_DB, this.meter);
     const collectedAt: number = TimestampUtil.getCurrentUnixTimestampInSeconds();
 
     // Sweep every collector across every configured region. Two rules govern what

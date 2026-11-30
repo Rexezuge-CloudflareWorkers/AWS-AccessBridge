@@ -9,7 +9,7 @@ import { ResourceInventoryDAO } from '@aws-access-bridge/backend-data/dao/Resour
 import { CredentialsDAO } from '@aws-access-bridge/backend-data/dao/CredentialsDAO';
 import { CredentialCacheConfigDAO } from '@aws-access-bridge/backend-data/dao/CredentialCacheConfigDAO';
 import { CredentialsCacheDAO } from '@aws-access-bridge/backend-data/dao/CredentialsCacheDAO';
-import { BackgroundTaskRunDAO } from '@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO';
+import { BackgroundTaskRunDAO } from '@rexezuge/d1';
 import { StsService } from '@aws-access-bridge/backend-services/aws/sts';
 import { CostExplorerService } from '@aws-access-bridge/backend-services/aws/ce';
 
@@ -19,7 +19,14 @@ vi.mock('@aws-access-bridge/backend-data/dao/ResourceInventoryDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/CredentialsDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/CredentialCacheConfigDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/CredentialsCacheDAO');
-vi.mock('@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO');
+
+// The kit's DAO is spied on its prototype rather than module-mocked, so the rest of `@rexezuge/d1` stays real.
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'startRun').mockResolvedValue('run-0');
+for (const method of ['succeedRun', 'failRun', 'skipRun'] as const) {
+  vi.spyOn(BackgroundTaskRunDAO.prototype, method).mockResolvedValue(undefined);
+}
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'deleteOlderThan').mockResolvedValue(0);
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'listRuns').mockResolvedValue({ runs: [] });
 vi.mock('@aws-access-bridge/backend-services/aws/sts');
 vi.mock('@aws-access-bridge/backend-services/aws/ce');
 
@@ -113,8 +120,8 @@ const INVENTORY_REGIONS = ['us-east-1', 'eu-west-1'];
 // type satisfies either.
 function taskEnv(): CollectionTaskEnv {
   return {
-    AccessBridgeDB: {},
-    AccessBridgeKV: {},
+    ACCESS_BRIDGE_DB: {},
+    ACCESS_BRIDGE_KV: {},
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn().mockResolvedValue('master-key') },
     INVENTORY_REGIONS: INVENTORY_REGIONS.join(','),

@@ -49,15 +49,15 @@ class CredentialChainService {
 
   public async createCredentialsDAO(): Promise<CredentialsDAO> {
     const { credentials } = await this.resolveKeys();
-    return new CredentialsDAO(this.env.AccessBridgeDB, credentials, this.getTrustChainLimit());
+    return new CredentialsDAO(this.env.ACCESS_BRIDGE_DB, credentials, this.getTrustChainLimit());
   }
 
   public async createCacheDAO(): Promise<CredentialsCacheDAO> {
-    if (!this.env.AccessBridgeKV) {
+    if (!this.env.ACCESS_BRIDGE_KV) {
       throw new InternalServerError('Credential cache is not configured for this environment.');
     }
     const { cache } = await this.resolveKeys();
-    return new CredentialsCacheDAO(this.env.AccessBridgeKV, cache);
+    return new CredentialsCacheDAO(this.env.ACCESS_BRIDGE_KV, cache);
   }
 
   public async getCredentialChain(principalArn: string): Promise<CredentialChain> {

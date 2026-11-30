@@ -102,7 +102,7 @@ interface ListAccountRolesResponse extends IResponse {
 
 interface ListAccountRolesEnv extends IAdminEnv {
   PRINCIPAL_TRUST_CHAIN_LIMIT?: string;
-  AccessBridgeDB: D1DatabaseSession;
+  ACCESS_BRIDGE_DB: D1DatabaseSession;
   CREDENTIAL_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
   CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
 }

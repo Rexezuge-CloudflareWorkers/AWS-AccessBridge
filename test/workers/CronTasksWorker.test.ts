@@ -25,16 +25,19 @@ vi.mock('@aws-access-bridge/background/scheduled', () => {
     ResourceInventoryCollectionTask: class {
       handle = taskSpies.resourceInventoryCollection;
     },
-    tasksForPhase: (phase: number): Array<{ handle: (...args: unknown[]) => Promise<void> }> => {
-      if (phase === 1) {
-        return [{ handle: taskSpies.credentialCacheRefresh as (...args: unknown[]) => Promise<void> }];
-      }
-      return [
-        { handle: taskSpies.auditLogCleanup as (...args: unknown[]) => Promise<void> },
-        { handle: taskSpies.costDataCollection as (...args: unknown[]) => Promise<void> },
-        { handle: taskSpies.resourceInventoryCollection as (...args: unknown[]) => Promise<void> },
-      ];
-    },
+    createTaskRegistry: () => ({
+      phases: (): number[] => [1, 2],
+      tasksForPhase: (phase: number): Array<{ handle: (...args: unknown[]) => Promise<void> }> => {
+        if (phase === 1) {
+          return [{ handle: taskSpies.credentialCacheRefresh as (...args: unknown[]) => Promise<void> }];
+        }
+        return [
+          { handle: taskSpies.auditLogCleanup as (...args: unknown[]) => Promise<void> },
+          { handle: taskSpies.costDataCollection as (...args: unknown[]) => Promise<void> },
+          { handle: taskSpies.resourceInventoryCollection as (...args: unknown[]) => Promise<void> },
+        ];
+      },
+    }),
   };
 });
 
@@ -66,8 +69,8 @@ function createEnv(): CloudflareEnv {
   // cast that does not typecheck: `{ mock: true }` and `D1Database` do not overlap, so
   // every use was reported twice — once for the cast and once for the env it produced.
   return {
-    AccessBridgeDB: { mock: true } as unknown as D1Database,
-    AccessBridgeKV: { mock: true } as unknown as KVNamespace,
+    ACCESS_BRIDGE_DB: { mock: true } as unknown as D1Database,
+    ACCESS_BRIDGE_KV: { mock: true } as unknown as KVNamespace,
     CREDENTIAL_ENCRYPTION_KEY_SECRET: { get: vi.fn() } as unknown as SecretsStoreSecret,
     CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: { get: vi.fn() } as unknown as SecretsStoreSecret,
   } as unknown as CloudflareEnv;

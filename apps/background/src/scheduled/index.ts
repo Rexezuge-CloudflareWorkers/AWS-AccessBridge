@@ -1,6 +1,5 @@
 export { AbstractCollectionTask } from './AbstractCollectionTask';
 export type { CollectionTaskEnv } from './AbstractCollectionTask';
-export { AbstractPruningTask } from './AbstractPruningTask';
 export { AuditLogCleanupTask } from './AuditLogCleanupTask';
 export { BackgroundTaskRunPruningTask } from './BackgroundTaskRunPruningTask';
 export { CostDataCollectionTask } from './CostDataCollectionTask';
@@ -8,5 +7,4 @@ export { CredentialCacheRefreshTask } from './CredentialCacheRefreshTask';
 export { ResourceInventoryCollectionTask } from './ResourceInventoryCollectionTask';
 export { CronTask } from './CronTask';
 export type { IEnv, TaskRunSummary } from './CronTask';
-export { CRON_TASK_DEFINITIONS, tasksForPhase } from './TaskRegistry';
-export type { CronPhase, TaskDefinition } from './TaskRegistry';
+export { createTaskRegistry } from './TaskRegistry';

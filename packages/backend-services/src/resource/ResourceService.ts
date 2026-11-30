@@ -57,10 +57,10 @@ class ResourceService {
   }
 
   public async searchResources(userEmail: string, filters: ResourceSearchFilters = {}): Promise<ResourceList> {
-    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const owner: AssumableRoleOwner = await this.ownerFor(userEmail);
 
-    const resourceDAO: ResourceInventoryDAO = new ResourceInventoryDAO(this.env.AccessBridgeDB);
+    const resourceDAO: ResourceInventoryDAO = new ResourceInventoryDAO(this.env.ACCESS_BRIDGE_DB);
     const { items, total } = await resourceDAO.searchResources(
       owner,
       filters.search,
@@ -85,7 +85,7 @@ class ResourceService {
   public async getSummary(userEmail: string): Promise<ResourceSummary> {
     const owner: AssumableRoleOwner = await this.ownerFor(userEmail);
 
-    const resourceDAO: ResourceInventoryDAO = new ResourceInventoryDAO(this.env.AccessBridgeDB);
+    const resourceDAO: ResourceInventoryDAO = new ResourceInventoryDAO(this.env.ACCESS_BRIDGE_DB);
     const counts: Record<string, Record<string, number>> = await resourceDAO.getResourceCounts(owner);
 
     let totalResources: number = 0;

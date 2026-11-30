@@ -1,37 +1,25 @@
 import { OpenAPIRoute } from 'chanfana';
 import { Context } from 'hono';
-import type { ContentfulStatusCode, StatusCode } from 'hono/utils/http-status';
-import { DefaultInternalServerError, DatabaseError, InternalServerError, BadGatewayError, ServiceError } from '@rexezuge/errors';
+import type { StatusCode } from 'hono/utils/http-status';
 import { validateRequestInput } from '@/schema';
-import { getQueryParam, getRequestBaseUrl, isDemoModeEnv, withUnconstrainedD1Session } from './route-helpers';
+import { getQueryParam, getRequestBaseUrl, isDemoModeEnv } from './route-helpers';
 
-import { log } from '@aws-access-bridge/shared/utils/Logger';
 abstract class IActivityAPIRoute<TRequest extends IRequest, TResponse extends IResponse, TEnv extends IEnv> extends OpenAPIRoute {
   async handle(c: ActivityContext<TEnv>) {
+    let body: unknown = {};
     try {
-      let body: unknown = {};
-      try {
-        body = await c.req.json();
-      } catch {
-        body = {};
-      }
-      const validatedBody: unknown = await validateRequestInput(c.req.raw, body);
-      const request: TRequest = { ...(validatedBody as TRequest), raw: c.req.raw };
-      const env: TEnv = withUnconstrainedD1Session({ ...(c.env as TEnv) });
-      const response: TResponse | ExtendedResponse<TResponse> = await this.handleRequest(request, env, c);
-      return this.toResponse(response, c);
-    } catch (error: unknown) {
-      return this.toErrorResponse(error, c);
+      body = await c.req.json();
+    } catch {
+      body = {};
     }
+    const validatedBody: unknown = await validateRequestInput(c.req.raw, body);
+    const request: TRequest = { ...(validatedBody as TRequest), raw: c.req.raw };
+    // The D1 session is the kit's: `createApiApp` replaced `env.ACCESS_BRIDGE_DB` for this request.
+    const env: TEnv = { ...(c.env as TEnv) };
+    const response: TResponse | ExtendedResponse<TResponse> = await this.handleRequest(request, env, c);
+    return this.toResponse(response, c);
   }
 
-  /**
-   * The context is always the third argument, even when a handler does not need
-   * it: it is the request's identity, and without it a handler cannot reach the
-   * per-request composition scope (`getRequestScope(cxt)`). Omitting it is how
-   * handlers ended up rebuilding a scope from `env` and fetching the encryption
-   * secrets twice.
-   */
   protected abstract handleRequest(
     request: TRequest,
     env: TEnv,
@@ -74,41 +62,6 @@ abstract class IActivityAPIRoute<TRequest extends IRequest, TResponse extends IR
   protected isDemoMode(c: ActivityContext<TEnv>): boolean {
     return isDemoModeEnv(c.env);
   }
-
-  protected toErrorResponse(error: unknown, c: ActivityContext<TEnv>) {
-    if (error instanceof ServiceError && error.status < 500) {
-      log.warn(`Responding with ${error.type}:`, { error: error.stack });
-      return this.exceptionResponse(c, error, error.status as ContentfulStatusCode);
-    }
-    if (error instanceof BadGatewayError) {
-      // 502 is a typed answer, not a fault: the upstream (STS, the console
-      // signin endpoint) failed, and the caller should know it is "someone
-      // else is broken" rather than the request or the session.
-      log.warn('Responding with BadGatewayError:', { error: error.stack });
-      return this.exceptionResponse(c, error, error.status as ContentfulStatusCode);
-    }
-    if (error instanceof DatabaseError) {
-      // DatabaseError messages embed the underlying D1/SQLite text (table and
-      // column names, constraint names, statement offsets), so they are logged
-      // rather than returned. Callers get the same generic 500 as any other
-      // server-side fault.
-      log.error('Caught database error during execution:', { error: error });
-    }
-    if (!(error instanceof ServiceError) || error instanceof InternalServerError) {
-      log.error('Caught service error during execution:', { error: error });
-    }
-    log.warn('Responding with DefaultInternalServerError:', { error: DefaultInternalServerError });
-    return this.exceptionResponse(c, DefaultInternalServerError, DefaultInternalServerError.status as ContentfulStatusCode);
-  }
-
-  /**
-   * The `{Exception: {Type, Message}}` envelope every error response shares.
-   *
-   * SDK errors expose a numeric status; Hono expects its finite status union.
-   */
-  private exceptionResponse(c: ActivityContext<TEnv>, error: ServiceError, status: ContentfulStatusCode) {
-    return c.json(error.toErrorResponse().body, status as never);
-  }
 }
 
 interface IRequest {
@@ -136,7 +89,7 @@ interface IEnv {
     */
     AuthenticatedUserId?: string;
   };
-  AccessBridgeDB: D1DatabaseSession;
+  ACCESS_BRIDGE_DB: D1DatabaseSession;
 }
 
 type ActivityContext<TEnv extends IEnv> = Context<{ Bindings: Env } & TEnv>;

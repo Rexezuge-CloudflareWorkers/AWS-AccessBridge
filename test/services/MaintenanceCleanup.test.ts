@@ -16,7 +16,7 @@ vi.mock('@aws-access-bridge/backend-data/dao/CostDataDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/ResourceInventoryDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/AwsAccountsDAO');
 
-const ENV = { AccessBridgeDB: {} } as never;
+const ENV = { ACCESS_BRIDGE_DB: {} } as never;
 
 const TABLES = {
   dataCollectionConfig: DataCollectionConfigDAO,

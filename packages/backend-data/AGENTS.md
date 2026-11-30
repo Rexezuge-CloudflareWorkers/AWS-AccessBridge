@@ -4,7 +4,7 @@ Scope: `packages/backend-data/**`. Parent index: `../../AGENTS.md`. Layer 2: may
 
 ## The DAO inventory
 
-All D1 access goes through a DAO extending `BaseDAO` (`ctor(database, meter?)`, `run()`, `runTracked()`, `deleteOrphanedRows()`). `EncryptedDAO` adds `encryptionKeys` — an ordered chain, own key first — for encrypted rows. Deployed chains hold a single key; the list shape is kept for rotation. Never redeclare `database`; it is `protected readonly` on the base.
+All D1 access goes through a DAO extending `BaseDAO` (`ctor(database, meter?)`, `run()`, `runTracked()`, `deleteOrphanedRows()`). `CredentialsDAO` extends `@rexezuge/d1`'s `EncryptedDAO`, which owns the key chain (an ordered list, own key first: `seal` writes under `keys[0]`, `open` tries each in order and fails closed, never plaintext). The envelope format is unchanged, so existing ciphertext decrypts as before: `test/crypto/EncryptedEnvelopeFixtures.test.ts` freezes envelopes the previous code produced. Deployed chains hold a single key; the list shape is kept for rotation. Never redeclare `database`; it is `protected readonly` on the base.
 
 `run()` throws `DatabaseError` when D1 answers `{success: false}` (the SDK's `executeWithRetry` enforces it), so the `assertD1Success(...)` calls that used to follow every `run()` are gone. Do not reintroduce one — read the thrown error instead.
 
@@ -27,8 +27,8 @@ Pricing lives in `constants/d1/billedRows.ts`, derived from `migrations/`, and `
 | `UserEmailDAO`                                    | the `user_emails` address registry                         | `is_verified = 1` may authenticate                                                                                           |
 | `UserFavoriteAccountsDAO`                         | favourites                                                 | delegates its owner clause                                                                                                   |
 | `UserAccessTokenDAO`                              | PATs                                                       | FK target is the **anchor**, `ON DELETE CASCADE`; stores `token_hash`, never the token                                       |
-| `AuditLogDAO`                                     | the audit trail                                            | `deleteOlderThanBatch()`, `query()`                                                                                          |
-| `BackgroundTaskRunDAO`                            | cron run history                                           | `deleteOlderThanBatch()`                                                                                                     |
+| `AuditLogDAO`                                     | the audit trail                                            | `deleteOlderThan()` (the kit's `PruningTarget`), `query()`                                                                   |
+| `BackgroundTaskRunDAO` (`@rexezuge/d1`)           | cron run history                                           | the kit's DAO, used directly; `application_id` arrived with migration 0035                                                   |
 | `CostDataDAO`                                     | collected spend, keyed `(account, period_start)`           | `INSERT OR REPLACE`                                                                                                          |
 | `SpendAlertDAO`                                   | alert thresholds                                           | storage only — see [cost-analytics](../../docs/agents/features/cost-analytics/AGENTS.md)                                     |
 | `DataCollectionConfigDAO`                         | which principal collects what, and when                    | `deleteOrphaned()`                                                                                                           |
@@ -38,7 +38,7 @@ Pricing lives in `constants/d1/billedRows.ts`, derived from `migrations/`, and `
 | `IKeyValueDAO`                                    | the KV contract                                            | `get`/`put`/`delete` all namespace the key                                                                                   |
 | `BatchSize` (`dao/BatchSize.ts`)                  | `toSafeBatchSize`                                          | batch sizes, not page sizes                                                                                                  |
 
-`utils/` holds `D1SessionUtil` (`D1Queryable`, `createD1SessionEnv`) and `LIKEUtil`. `crypto/` holds `aes-gcm` and `hmac`. `constants/d1/` and `constants/kv/` hold the session constraint and the KV namespaces, TTLs and value types.
+`utils/` holds the `D1Queryable` re-export and `LIKEUtil` (D1 sessions are the kit's bookmarks, opened by `createApiApp`). `crypto/` holds `hmac`. `constants/d1/` and `constants/kv/` hold the billed-row table and the KV namespaces, TTLs and value types.
 
 ## Every write goes through the SDK DAO and retry policy
 
@@ -91,6 +91,6 @@ Rows written before `migrations/0031_distinct_credential_ivs.sql` carry only `sa
 ## Conventions
 
 - Failed writes throw `DatabaseError` on `!result.success`; its `retryable` flag drives the SDK backoff.
-- Batch deletes expose `deleteOlderThanBatch(cutoff, batchSize): Promise<number>` (`meta.changes ?? 0`) for `AbstractPruningTask`. They select the keys first (`WHERE rowid IN (SELECT rowid … LIMIT ?)`) rather than using `DELETE … LIMIT ?`, which SQLite only accepts under `SQLITE_ENABLE_UPDATE_DELETE_LIMIT` — a compile-time choice D1 does not promise.
+- Batch deletes expose `deleteOlderThan(cutoff, limit): Promise<number>` (`meta.changes ?? 0`), the kit's `PruningTarget` port for `AbstractPruningTask`. They select the keys first (`WHERE rowid IN (SELECT rowid … LIMIT ?)`) rather than using `DELETE … LIMIT ?`, which SQLite only accepts under `SQLITE_ENABLE_UPDATE_DELETE_LIMIT` — a compile-time choice D1 does not promise.
 - Models come from `@aws-access-bridge/shared/model` as dual camelCase/snake_case `Type` / `TypeInternal` pairs.
 - Routes must not import DAOs. ESLint enforces this under `apps/api/**`, type-only imports excepted — compose a `backend-services` domain service instead.

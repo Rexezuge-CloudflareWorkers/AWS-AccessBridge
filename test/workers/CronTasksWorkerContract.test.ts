@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { CronTasksWorker, MAX_RUN_AGE_MS } from '@aws-access-bridge/background/CronTasksWorker';
+import { DEFAULT_MAX_RUN_AGE_MS as MAX_RUN_AGE_MS } from '@rexezuge/runtime';
+import { CronTasksWorker } from '@aws-access-bridge/background/CronTasksWorker';
 
 /**
  * The cron Durable Object had 55% branch coverage and 14% function coverage. Its job
@@ -31,10 +32,19 @@ const registry = vi.hoisted(() => {
 });
 
 vi.mock('@aws-access-bridge/background/scheduled', () => ({
-  tasksForPhase: (phase: number, options?: { collections?: boolean }): TaskDouble[] => {
-    registry.calls.push(phase);
-    if (phase !== 2) return registry.phase1;
-    return options?.collections === false ? registry.phase2WithoutCollections : registry.phase2;
+  // A registry double with the two methods the kit's Durable Object calls.
+  createTaskRegistry: (_env: unknown, options?: { collections?: boolean }) => {
+    const phases: Record<number, TaskDouble[]> = {
+      1: registry.phase1,
+      2: options?.collections === false ? registry.phase2WithoutCollections : registry.phase2,
+    };
+    return {
+      phases: (): number[] => [1, 2],
+      tasksForPhase: (phase: number): TaskDouble[] => {
+        registry.calls.push(phase);
+        return phases[phase] ?? [];
+      },
+    };
   },
 }));
 
@@ -45,7 +55,7 @@ interface TaskDouble {
   handle: ReturnType<typeof vi.fn<() => Promise<unknown>>>;
 }
 
-const ENV = { AccessBridgeDB: {}, AccessBridgeKV: {} } as unknown as CloudflareEnv;
+const ENV = { ACCESS_BRIDGE_DB: {}, ACCESS_BRIDGE_KV: {} } as unknown as CloudflareEnv;
 
 function createContext(): ExecutionContext {
   return { passThroughOnException: vi.fn(), waitUntil: vi.fn() } as unknown as ExecutionContext;

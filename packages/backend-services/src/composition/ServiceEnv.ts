@@ -19,8 +19,8 @@ import type { D1Queryable } from '@rexezuge/d1';
  * config key is a compile error instead of a runtime `undefined`.
  */
 interface ServiceEnv {
-  AccessBridgeDB: D1Queryable;
-  AccessBridgeKV?: KVNamespace;
+  ACCESS_BRIDGE_DB: D1Queryable;
+  ACCESS_BRIDGE_KV?: KVNamespace;
 
   // Encryption keys, one per encrypted surface. See `encryptionKeys.ts`.
   /**

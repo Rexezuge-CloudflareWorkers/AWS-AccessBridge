@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CredentialsDAO } from '@aws-access-bridge/backend-data/dao/CredentialsDAO';
 import { DatabaseError, InternalServerError, NotFoundError } from '@rexezuge/errors';
-import { encryptData, generateAESGCMKey } from '@aws-access-bridge/backend-data/crypto/aes-gcm';
+import { encryptData, generateAESGCMKey } from '../helpers/aes';
 
 /**
  * Produce a ciphertext the way pre-migration code did: caller-supplied IV,

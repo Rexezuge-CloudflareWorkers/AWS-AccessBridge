@@ -1,13 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuditLogDAO } from '@aws-access-bridge/backend-data/dao/AuditLogDAO';
-import { BackgroundTaskRunDAO } from '@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO';
+import { BackgroundTaskRunDAO } from '@rexezuge/d1';
 import { AuditLogCleanupTask } from '@aws-access-bridge/background/scheduled/AuditLogCleanupTask';
 import { CronTask } from '@aws-access-bridge/background/scheduled/CronTask';
 import type { IEnv } from '@aws-access-bridge/background/scheduled/CronTask';
 import type { TaskRunSummary } from '@rexezuge/runtime';
 
 vi.mock('@aws-access-bridge/backend-data/dao/AuditLogDAO');
-vi.mock('@aws-access-bridge/backend-data/dao/BackgroundTaskRunDAO');
+
+// The kit's DAO is spied on its prototype rather than module-mocked: the pruning task is both a recorder and a target.
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'startRun').mockResolvedValue('run-0');
+for (const method of ['succeedRun', 'failRun', 'skipRun'] as const) {
+  vi.spyOn(BackgroundTaskRunDAO.prototype, method).mockResolvedValue(undefined);
+}
+vi.spyOn(BackgroundTaskRunDAO.prototype, 'deleteOlderThan').mockResolvedValue(0);
 
 function createEvent(): ScheduledController {
   return { cron: '*/10 * * * *', scheduledTime: 123, noRetry: () => {} };
@@ -18,7 +24,7 @@ function createEvent(): ScheduledController {
  * otherwise each carry the same cast.
  */
 function runEnv(): IEnv {
-  return { AccessBridgeDB: {} } as unknown as IEnv;
+  return { ACCESS_BRIDGE_DB: {} } as unknown as IEnv;
 }
 
 class TrackedTask extends CronTask<IEnv> {
@@ -76,7 +82,7 @@ describe('CronTask run tracking', () => {
     // the time `CronTasksWorker` sees the rejection — which is what makes the
     // cron answer `failed` instead of `completed`.
     await expect(new FailingTask().handle(createEvent(), runEnv(), {} as unknown as ExecutionContext)).rejects.toThrow('kaput');
-    expect(BackgroundTaskRunDAO.prototype.failRun).toHaveBeenCalledWith('run-9', 'kaput', undefined);
+    expect(BackgroundTaskRunDAO.prototype.failRun).toHaveBeenCalledWith('run-9', 'kaput');
   });
 
   it('skips tracking for tasks without a task type', async () => {
@@ -99,17 +105,18 @@ describe('AuditLogCleanupTask pruning', () => {
   });
 
   it('prunes in batches until a partial batch and records the run', async () => {
-    vi.mocked(AuditLogDAO.prototype.deleteOlderThanBatch).mockResolvedValueOnce(500).mockResolvedValueOnce(120);
+    vi.mocked(AuditLogDAO.prototype.deleteOlderThan).mockResolvedValueOnce(500).mockResolvedValueOnce(120);
     vi.mocked(BackgroundTaskRunDAO.prototype.startRun).mockResolvedValue('run-2');
     vi.mocked(BackgroundTaskRunDAO.prototype.succeedRun).mockResolvedValue(undefined);
-    const task = new AuditLogCleanupTask();
+    const task = new AuditLogCleanupTask({} as D1Database);
     await task.handle(createEvent(), runEnv(), {} as unknown as ExecutionContext);
-    expect(AuditLogDAO.prototype.deleteOlderThanBatch).toHaveBeenCalledTimes(2);
-    expect(AuditLogDAO.prototype.deleteOlderThanBatch).toHaveBeenCalledWith(expect.any(Number), 500);
+    expect(AuditLogDAO.prototype.deleteOlderThan).toHaveBeenCalledTimes(2);
+    expect(AuditLogDAO.prototype.deleteOlderThan).toHaveBeenCalledWith(expect.any(Number), 500);
     expect(BackgroundTaskRunDAO.prototype.succeedRun).toHaveBeenCalledWith('run-2', {
       itemsProcessed: 620,
       itemsFailed: 0,
-      summary: 'Pruned 620 rows older than 90 days',
+      summary: 'Deleted 620 rows',
+      details: expect.objectContaining({ retentionDays: 90, batches: 2, stoppedBy: 'drained' }),
     });
   });
 });

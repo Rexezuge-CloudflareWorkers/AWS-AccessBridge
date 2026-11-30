@@ -174,11 +174,11 @@ describe('D1 writes check result.success', () => {
   });
 
   describe('AuditLogDAO', () => {
-    it('deleteOlderThanBatch throws rather than reporting 0 rows', async () => {
+    it('deleteOlderThan throws rather than reporting 0 rows', async () => {
       // `AbstractPruningTask` reads the returned count to decide whether to loop,
       // so a silent 0 made retention exit as a success while nothing was pruned.
       const { stmt } = failingStatement();
-      await expect(new AuditLogDAO(dbWith(stmt) as never).deleteOlderThanBatch(100, 50)).rejects.toBeInstanceOf(DatabaseError);
+      await expect(new AuditLogDAO(dbWith(stmt) as never).deleteOlderThan(100, 50)).rejects.toBeInstanceOf(DatabaseError);
     });
   });
 

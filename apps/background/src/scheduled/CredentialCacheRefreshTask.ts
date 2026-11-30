@@ -24,7 +24,7 @@ class CredentialCacheRefreshTask extends CronTask<CredentialCacheRefreshTaskEnv>
     const refreshIntervalMinutes: number = ConfigurationManager.credential.getRefreshIntervalMinutes(env);
     const refreshBatchSize: number = ConfigurationManager.credential.getRefreshBatchSize(env);
     const cutoffTime: number = TimestampUtil.subtractMinutes(TimestampUtil.getCurrentUnixTimestampInSeconds(), refreshIntervalMinutes);
-    const credentialCacheConfigDAO: CredentialCacheConfigDAO = new CredentialCacheConfigDAO(env.AccessBridgeDB);
+    const credentialCacheConfigDAO: CredentialCacheConfigDAO = new CredentialCacheConfigDAO(env.ACCESS_BRIDGE_DB);
     // A fresh scope per run, not `getRequestScope`: a Durable Object's `env` is
     // stable for the object's lifetime, so a cached scope would pin the memoized
     // encryption keys and the cron would keep using the old key after a rotation.
@@ -132,8 +132,8 @@ interface CredentialCacheRefreshTaskEnv extends IEnv {
   PRINCIPAL_TRUST_CHAIN_LIMIT?: string;
   CREDENTIAL_REFRESH_INTERVAL_MINUTES?: string;
   NUMBER_OF_CREDENTIALS_TO_REFRESH?: string;
-  AccessBridgeDB: D1Database;
-  AccessBridgeKV: KVNamespace;
+  ACCESS_BRIDGE_DB: D1Database;
+  ACCESS_BRIDGE_KV: KVNamespace;
   CREDENTIAL_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
   CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
 }

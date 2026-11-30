@@ -3,7 +3,7 @@ import { ListAuditLogsRoute } from '@/endpoints/user/admin/audit-logs/GET';
 import { AuditService } from '@aws-access-bridge/backend-services/audit/AuditService';
 import { UserIdentityService } from '@aws-access-bridge/backend-services/identity/UserIdentityService';
 import { UserMetadataDAO } from '@aws-access-bridge/backend-data/dao/UserMetadataDAO';
-import { createRouteContext } from '../helpers/route-context';
+import { createRouteContext, handleRoute } from '../helpers/route-context';
 
 vi.mock('@aws-access-bridge/backend-services/audit/AuditService');
 vi.mock('@aws-access-bridge/backend-services/identity/UserIdentityService');
@@ -34,7 +34,7 @@ describe('ListAuditLogsRoute account filter', () => {
     // every row they ever wrote.
     vi.mocked(UserIdentityService.prototype.resolveUserId).mockResolvedValue('usr_abc');
 
-    await new ListAuditLogsRoute({} as never).handle(context(`?userEmail=${EMAIL}`));
+    await handleRoute(new ListAuditLogsRoute({} as never), context(`?userEmail=${EMAIL}`));
 
     expect(AuditService.prototype.queryLogs).toHaveBeenCalledWith(
       expect.objectContaining({ userEmail: EMAIL, userId: 'usr_abc' }),
@@ -45,13 +45,13 @@ describe('ListAuditLogsRoute account filter', () => {
 
   it('keeps the address alongside the id, since it narrows the unattributed rows', async () => {
     vi.mocked(UserIdentityService.prototype.resolveUserId).mockResolvedValue('usr_abc');
-    await new ListAuditLogsRoute({} as never).handle(context(`?userEmail=${EMAIL}`));
+    await handleRoute(new ListAuditLogsRoute({} as never), context(`?userEmail=${EMAIL}`));
     const [filters] = vi.mocked(AuditService.prototype.queryLogs).mock.calls[0];
     expect(filters.userEmail).toBe(EMAIL);
   });
 
   it('does not resolve an id when no address filter was given', async () => {
-    await new ListAuditLogsRoute({} as never).handle(context());
+    await handleRoute(new ListAuditLogsRoute({} as never), context());
     expect(UserIdentityService.prototype.resolveUserId).not.toHaveBeenCalled();
     expect(vi.mocked(AuditService.prototype.queryLogs).mock.calls[0][0]).not.toHaveProperty('userId');
   });
@@ -62,7 +62,7 @@ describe('ListAuditLogsRoute account filter', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(UserIdentityService.prototype.resolveUserId).mockResolvedValue(null);
 
-    await new ListAuditLogsRoute({} as never).handle(context(`?userEmail=${EMAIL}`));
+    await handleRoute(new ListAuditLogsRoute({} as never), context(`?userEmail=${EMAIL}`));
 
     const [filters] = vi.mocked(AuditService.prototype.queryLogs).mock.calls[0];
     expect(filters.userEmail).toBe(EMAIL);
@@ -78,7 +78,7 @@ describe('ListAuditLogsRoute account filter', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(UserIdentityService.prototype.resolveUserId).mockRejectedValue(new Error('d1 is busy'));
 
-    await new ListAuditLogsRoute({} as never).handle(context(`?userEmail=${EMAIL}`));
+    await handleRoute(new ListAuditLogsRoute({} as never), context(`?userEmail=${EMAIL}`));
 
     expect(warn.mock.calls.flat().join(' ')).toContain('d1 is busy');
     expect(AuditService.prototype.queryLogs).toHaveBeenCalledOnce();

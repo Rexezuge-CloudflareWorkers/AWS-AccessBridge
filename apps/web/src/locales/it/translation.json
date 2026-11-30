@@ -12,21 +12,12 @@
     "language": "Lingua",
     "languageLoadFailed": "Impossibile caricare la lingua.",
     "languageSaveFailed": "Impossibile salvare la lingua.",
-    "loading": "Caricamento...",
     "perPage": "Per pagina:",
     "resources": "Risorse",
     "resourcesHeading": "Inventario delle risorse",
     "searchPlaceholder": "Cerca per ID account o nickname",
     "showingOf": "{{from}}–{{to}} di {{total}}",
     "unknownLanguage": "Sconosciuta"
-  },
-  "auth": {
-    "authenticate": "Autenticati con Cloudflare Zero Trust",
-    "description": "Autenticati con Cloudflare Zero Trust per accedere a questa applicazione.",
-    "loadFailedDescription": "La sessione potrebbe essere ancora valida. Ricarica la pagina per riprovare. Se il problema persiste, contatta un amministratore.",
-    "loadFailedTitle": "Impossibile caricare il tuo profilo",
-    "required": "Autenticazione richiesta",
-    "retry": "Ricarica"
   },
   "common": {
     "cancel": "Annulla",

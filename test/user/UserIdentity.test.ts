@@ -10,7 +10,7 @@ import type { UserMetadataDAO } from '@aws-access-bridge/backend-data/dao/UserMe
 const NOW = 1_700_000_000;
 
 function env(): UserIdentityEnv {
-  return { AccessBridgeDB: {} } as never;
+  return { ACCESS_BRIDGE_DB: {} } as never;
 }
 
 function row(overrides: Partial<UserEmailRow> = {}): UserEmailRow {

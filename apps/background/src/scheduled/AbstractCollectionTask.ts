@@ -12,10 +12,10 @@ import { Tokens } from '@aws-access-bridge/backend-services/composition';
 
 interface CollectionTaskEnv extends IEnv {
   PRINCIPAL_TRUST_CHAIN_LIMIT?: string;
-  AccessBridgeDB: D1Database;
+  ACCESS_BRIDGE_DB: D1Database;
   CREDENTIAL_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
   CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
-  AccessBridgeKV: KVNamespace;
+  ACCESS_BRIDGE_KV: KVNamespace;
   [key: string]: unknown;
 }
 
@@ -57,7 +57,7 @@ abstract class AbstractCollectionTask<TEnv extends CollectionTaskEnv> extends Cr
     // Metered, unlike the request-path DAOs: this is the one loop in the
     // repository whose statement count is a function of how many accounts happen
     // to be due, so it is the one that can outgrow an invocation.
-    const configDAO = new DataCollectionConfigDAO(env.AccessBridgeDB, this.meter);
+    const configDAO = new DataCollectionConfigDAO(env.ACCESS_BRIDGE_DB, this.meter);
     const principalArns: string[] = await configDAO.getPrincipalArnsNeedingCollection(
       this.collectionType(),
       this.maxAccountsPerCollection(),

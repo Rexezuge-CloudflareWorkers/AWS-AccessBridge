@@ -146,7 +146,7 @@ interface AssumeRoleResponse extends IResponse {
 
 interface AssumeRoleEnv extends IEnv {
   PRINCIPAL_TRUST_CHAIN_LIMIT?: string;
-  AccessBridgeKV: KVNamespace;
+  ACCESS_BRIDGE_KV: KVNamespace;
   CREDENTIAL_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
   CREDENTIAL_CACHE_ENCRYPTION_KEY_SECRET: SecretsStoreSecret;
 }

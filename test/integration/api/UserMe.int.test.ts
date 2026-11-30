@@ -2,9 +2,12 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { applyMigrations } from '../helpers/migrations';
 
+// The origin guard refuses a `/user/*` mutation with no Origin (the worker is reached same-origin by the SPA).
+const ORIGIN = 'http://localhost';
+
 describe('User profile endpoints', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   it('returns the dev auth email for GET /user/me', async () => {
@@ -21,7 +24,7 @@ describe('User profile endpoints', () => {
   it('round-trips the language preference via PUT /user/me', async () => {
     const putResponse: Response = await SELF.fetch('http://localhost/user/me', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
       body: JSON.stringify({ preferredLanguage: 'de' }),
     });
     expect(putResponse.status).toBe(200);

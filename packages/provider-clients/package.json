@@ -15,8 +15,8 @@
   "dependencies": {
     "@aws-access-bridge/shared": "workspace:*",
     "aws4fetch": "^1.0.20",
-    "@rexezuge/errors": "1.9.2",
-    "@rexezuge/shared": "1.9.2"
+    "@rexezuge/errors": "catalog:",
+    "@rexezuge/shared": "catalog:"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

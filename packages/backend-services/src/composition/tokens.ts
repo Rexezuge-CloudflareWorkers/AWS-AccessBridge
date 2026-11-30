@@ -11,7 +11,6 @@ import type { IamService } from '../aws/iam/IamService';
 import type { StsService } from '../aws/sts/StsService';
 import type { InjectableCollectorRegistry } from '../aws/collectors/InjectableCollectorRegistry';
 import type { AuditService } from '../audit/AuditService';
-import type { AccessAuthService } from '../auth/AccessAuthService';
 import type { TokenService } from '../auth/TokenService';
 import type { ReplayGuard } from '../auth/ReplayGuard';
 import type { CostService } from '../cost/CostService';
@@ -58,7 +57,6 @@ const Tokens = {
   MaintenanceService: Symbol('MaintenanceService') as Token<MaintenanceService>,
   AuditService: Symbol('AuditService') as Token<AuditService>,
   TokenService: Symbol('TokenService') as Token<TokenService>,
-  AccessAuthService: Symbol('AccessAuthService') as Token<AccessAuthService>,
   UserIdentityService: Symbol('UserIdentityService') as Token<UserIdentityService>,
   ReplayGuard: Symbol('ReplayGuard') as Token<ReplayGuard>,
 } satisfies Record<string, Token<unknown>>;

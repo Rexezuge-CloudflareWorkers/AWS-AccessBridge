@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CredentialsCacheDAO } from '@aws-access-bridge/backend-data/dao/CredentialsCacheDAO';
-import { encryptData, generateAESGCMKey } from '@aws-access-bridge/backend-data/crypto/aes-gcm';
+import { encryptData, generateAESGCMKey } from '../helpers/aes';
 import { TimestampUtil } from '@rexezuge/shared';
 import { KV_NAMESPACE_CREDENTIAL_CACHE, KV_NAMESPACE_DELIMITER } from '@aws-access-bridge/backend-data/constants/kv';
 

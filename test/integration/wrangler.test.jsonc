@@ -6,14 +6,14 @@
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
-      "binding": "AccessBridgeDB",
+      "binding": "ACCESS_BRIDGE_DB",
       "database_name": "aws-access-bridge-test-db",
       "database_id": "00000000-0000-0000-0000-000000000000",
     },
   ],
   "kv_namespaces": [
     {
-      "binding": "AccessBridgeKV",
+      "binding": "ACCESS_BRIDGE_KV",
       "id": "00000000-0000-0000-0000-000000000000",
     },
   ],

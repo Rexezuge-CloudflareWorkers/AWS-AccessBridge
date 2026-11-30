@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { LocaleUtil } from '@rexezuge/shared';
-import { normalizeLanguage, detectInitialLanguage } from '../../apps/web/src/i18n';
+import { spaI18n } from '../../apps/web/src/i18n';
 import enTranslation from '../../apps/web/src/locales/en/translation.json';
 import deTranslation from '../../apps/web/src/locales/de/translation.json';
 import frTranslation from '../../apps/web/src/locales/fr/translation.json';
@@ -92,13 +92,17 @@ describe('LocaleUtil', () => {
   });
 });
 
-describe('web normalizeLanguage parity', () => {
+describe('web language runtime (kit createSpaI18n)', () => {
+  const normalizeLanguage = (tag: string | null | undefined): string => spaI18n.normalize(tag);
+
   it('delegates to the shared canonicalization', () => {
     expect(normalizeLanguage('de')).toBe('de');
     expect(normalizeLanguage('de_DE')).toBe('de');
     expect(normalizeLanguage('zh-TW')).toBe('zh-TW');
     expect(normalizeLanguage('pt_br')).toBe('pt');
     expect(normalizeLanguage('zh')).toBe('zh-CN');
+    // zh-HK / zh-Hant-TW resolve to zh-TW (kit behaviour change).
+    expect(normalizeLanguage('zh-HK')).toBe('zh-TW');
   });
 
   it('falls back to English for missing or unsupported tags', () => {
@@ -107,8 +111,9 @@ describe('web normalizeLanguage parity', () => {
     expect(normalizeLanguage('xx')).toBe('en');
   });
 
-  it('detects a supported initial language without a DOM', () => {
-    expect(detectInitialLanguage()).toBe('en');
+  it('detects the preferred language, then English, without a DOM', () => {
+    expect(spaI18n.detect(null)).toBe('en');
+    expect(spaI18n.detect('de')).toBe('de');
   });
 });
 

@@ -6,7 +6,7 @@ Scope: `apps/background/**`. Parent index: `../../AGENTS.md`. Workspace and laye
 
 ## The two phases
 
-`CronTasksWorker` serializes the cron into two phases via `scheduled/TaskRegistry.ts`. Adding a task means appending a definition to `CRON_TASK_DEFINITIONS`, not editing the worker.
+`CronTasksWorker` is `CronTasksDurableObject` from `@rexezuge/runtime` (the kit owns the `POST /run` contract, the single in-flight run with its 15-minute expiry, `allSettled` phases and the 202/500 answers); this repository supplies `createRegistry` and the workflow start in `onRunStart`. `scheduled/TaskRegistry.ts`'s `createTaskRegistry(env, { collections })` builds the kit `TaskRegistry` per run; adding a task means registering it there, not editing the worker.
 
 | Phase | Task                              | Job                                                                                                                   |
 | ----- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -24,17 +24,17 @@ Refreshing the credential cache is what makes the next interactive assume-role f
 
 **The run record is written by the step, not by the DO.** Each step calls `task.handle(...)`, and that is what writes `background_task_runs` — so a collection failure still shows up in `GET /user/admin/maintenance/task-runs` even though the DO answered `completed` the moment it handed the work over. That is also why a step must throw rather than swallow: the DO's own response no longer reports the collection outcome.
 
-`TaskRegistry`'s definitions carry `collection: true` for the two sweeps, and `tasksForPhase(2, { collections: false })` is what the DO runs when the binding is present. **With no binding, the same tasks run inline exactly as before** — the workflow is an optimization and a resilience change, not a new requirement.
+`createTaskRegistry` leaves the two sweeps out (`collections: false`) when the binding is present, and `onRunStart` creates the instance. A failure to start it fails the run (kit contract). **With no binding, the same tasks run inline exactly as before** — the workflow is an optimization and a resilience change, not a new requirement.
 
-The `already_running` guard also expires: `MAX_RUN_AGE_MS` abandons a run that has outlived more than one full tick interval, and the API worker's `onScheduled` logs a `warn` on every 202 response, so a stuck pipeline is visible in a log tail rather than inferred from missing data.
+The `already_running` guard also expires: the kit's `maxRunAgeMs()` (15 minutes) abandons a run that has outlived more than one full tick interval, and the API worker's `onScheduled` logs a `warn` on every 202 response, so a stuck pipeline is visible in a log tail rather than inferred from missing data.
 
-## The three template bases
+## The template bases
 
-| Base                     | Abstract members                                                                                            | Extended by                                                                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `CronTask`               | `handleScheduledTask`                                                                                       | every task; also writes `background_task_runs` for any task overriding `getTaskType()`; every task returns a `TaskRunSummary` |
-| `AbstractPruningTask`    | `getRetentionDays`, `pruneBatch`                                                                            | `AuditLogCleanupTask`, `BackgroundTaskRunPruningTask`                                                                         |
-| `AbstractCollectionTask` | `collectionType`, `maxAccountsPerCollection`, `collectionIntervalHours`, `sessionName`, `collectForAccount` | `CostDataCollectionTask`, `ResourceInventoryCollectionTask`                                                                   |
+| Base                        | Abstract members                                                                                            | Extended by                                                                                                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CronTask`                  | `handleScheduledTask`                                                                                       | every task; also writes `background_task_runs` for any task overriding `getTaskType()`; every task returns a `TaskRunSummary`                                                  |
+| `AbstractPruningTask` (kit) | `retentionDays`, `createTarget`                                                                             | `AuditLogCleanupTask`, `BackgroundTaskRunPruningTask`; built per run with the D1 binding, because the kit's `handle` is `@final` and cannot capture `env` for the run recorder |
+| `AbstractCollectionTask`    | `collectionType`, `maxAccountsPerCollection`, `collectionIntervalHours`, `sessionName`, `collectForAccount` | `CostDataCollectionTask`, `ResourceInventoryCollectionTask`                                                                                                                    |
 
 `CronTask` is a thin subclass of `@rexezuge/runtime`'s `AbstractScheduledTask` — it does three things and no more.
 
@@ -66,4 +66,4 @@ Per-account failures are isolated: one unresolvable chain, one denied account, o
 
 ## Visibility
 
-`GET /user/admin/maintenance/task-runs` exposes cron history via `BackgroundTaskRunDAO.listRuns`, with optional `taskType`, `status` and `limit`. `MaintenanceService.listTaskRuns` clamps the limit — `Pagination` lives in `backend-runtime`, so the clamp belongs in the `backend-services` service rather than in its `backend-data` DAO. Retention is `BACKGROUND_TASK_RUN_RETENTION_DAYS` (default 30), pruned by `BackgroundTaskRunPruningTask` in `PRUNE_BATCH_SIZE` chunks. Frontend: the `MaintenanceTab` admin tab.
+`GET /user/admin/maintenance/task-runs` exposes cron history via the kit's `BackgroundTaskRunDAO.listRuns` (first page; a skipped run's reason is its `summary`, and the prune keeps a `running` row however old; migration 0035 added the kit's `application_id` column, which stays `NULL` here), with optional `taskType`, `status` and `limit`. `MaintenanceService.listTaskRuns` clamps the limit — `Pagination` lives in `backend-runtime`, so the clamp belongs in the `backend-services` service rather than in its `backend-data` DAO. Retention is `BACKGROUND_TASK_RUN_RETENTION_DAYS` (default 30), pruned by `BackgroundTaskRunPruningTask` in `PRUNE_BATCH_SIZE` chunks, at most 20 batches per tick (the kit's cap; the rest waits for the next tick). Frontend: the `MaintenanceTab` admin tab.

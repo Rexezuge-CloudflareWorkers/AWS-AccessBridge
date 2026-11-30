@@ -6,7 +6,7 @@ import { DatabaseError } from '@rexezuge/errors';
 import { AddressRegistryService } from './AddressRegistryService';
 
 interface UserIdentityEnv {
-  AccessBridgeDB: D1Queryable;
+  ACCESS_BRIDGE_DB: D1Queryable;
 }
 
 interface UserIdentityDeps {
@@ -69,8 +69,8 @@ class UserIdentityService {
     deps: UserIdentityDeps = {},
   ) {
     this.deps = {
-      userMetadataDAO: () => Promise.resolve(new UserMetadataDAO(env.AccessBridgeDB)),
-      userEmailDAO: () => Promise.resolve(new UserEmailDAO(env.AccessBridgeDB)),
+      userMetadataDAO: () => Promise.resolve(new UserMetadataDAO(env.ACCESS_BRIDGE_DB)),
+      userEmailDAO: () => Promise.resolve(new UserEmailDAO(env.ACCESS_BRIDGE_DB)),
       ...deps,
     };
     this.registry = new AddressRegistryService(this.deps.userEmailDAO, this.deps.userMetadataDAO);

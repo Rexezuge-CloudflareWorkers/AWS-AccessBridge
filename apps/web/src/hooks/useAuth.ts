@@ -1,31 +1,31 @@
 'use client';
 
 import { useCurrentUser } from '@rexezuge/web';
+import type { UseCurrentUserResult } from '@rexezuge/web';
 import { apiClient } from '../lib/api';
 import type { CurrentUser } from '../services/authService';
 
 export interface AuthState {
-  isAuthorized: boolean | null;
   isSuperAdmin: boolean;
   isDemoMode: boolean;
   userEmail: string;
   user: CurrentUser | null;
-  loadError: string | null;
-  reloadUser: () => void;
+  /**
+   * The kit's `useCurrentUser` result, for `LocalizedCurrentUserGate`: sign-in on 401/403 only, a retry screen for any other
+   * failure (a 5xx must not read as "signed out").
+   */
+  state: UseCurrentUserResult<CurrentUser>;
 }
 
 export function useAuth(): AuthState {
-  const { user, loading, error, reload } = useCurrentUser<CurrentUser>(apiClient);
-  const isAuthorized = loading ? null : error === null && user !== null;
-  const loadError = error !== null && error.status !== 401 ? error.message : null;
+  const state = useCurrentUser<CurrentUser>(apiClient);
+  const { user } = state;
 
   return {
-    isAuthorized,
     isSuperAdmin: user?.isSuperAdmin ?? false,
     isDemoMode: user?.demoMode ?? false,
     userEmail: user?.email ?? '',
     user,
-    loadError,
-    reloadUser: reload,
+    state,
   };
 }

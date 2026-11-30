@@ -26,7 +26,7 @@ function identity(account: AccountIdentity | null = ACCOUNT) {
 }
 
 function env(): UserIdentityEnv {
-  return { AccessBridgeDB: {}, MAX_TOKENS_PER_USER: '2', MAX_TOKEN_EXPIRY_DAYS: '30' } as never;
+  return { ACCESS_BRIDGE_DB: {}, MAX_TOKENS_PER_USER: '2', MAX_TOKEN_EXPIRY_DAYS: '30' } as never;
 }
 
 describe('TokenService lifecycle', () => {

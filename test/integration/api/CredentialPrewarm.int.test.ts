@@ -49,21 +49,21 @@ function stsResponse(accessKeyId: string): Response {
 }
 
 async function lastCachedAt(principalArn: string): Promise<number | undefined> {
-  const row = await env.AccessBridgeDB.prepare('SELECT last_cached_at FROM credential_cache_config WHERE principal_arn = ?')
+  const row = await env.ACCESS_BRIDGE_DB.prepare('SELECT last_cached_at FROM credential_cache_config WHERE principal_arn = ?')
     .bind(principalArn)
     .first<{ last_cached_at: number }>();
   return row?.last_cached_at;
 }
 
 async function registered(): Promise<string[]> {
-  const rows = await env.AccessBridgeDB.prepare('SELECT principal_arn FROM credential_cache_config ORDER BY principal_arn').all<{
+  const rows = await env.ACCESS_BRIDGE_DB.prepare('SELECT principal_arn FROM credential_cache_config ORDER BY principal_arn').all<{
     principal_arn: string;
   }>();
   return rows.results.map((row) => row.principal_arn);
 }
 
 async function latestRun(): Promise<{ items_processed: number; items_failed: number; status: string } | null> {
-  return env.AccessBridgeDB.prepare(
+  return env.ACCESS_BRIDGE_DB.prepare(
     `SELECT items_processed, items_failed, status FROM background_task_runs
      WHERE task_type = 'credential-cache-refresh' ORDER BY created_at DESC, rowid DESC LIMIT 1`,
   ).first();
@@ -73,7 +73,7 @@ describe('Credential pre-warm cron against real D1 and KV', () => {
   const assumed: string[] = [];
 
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   afterEach(() => {
@@ -108,17 +108,17 @@ describe('Credential pre-warm cron against real D1 and KV', () => {
   it('caches only the intermediate hop, and advances every registered principal', async () => {
     await seedChain();
     // A row registered before the fix: a base principal. It must be tolerated, not failed.
-    await env.AccessBridgeDB.prepare('INSERT OR IGNORE INTO credential_cache_config (principal_arn, last_cached_at) VALUES (?, 0)')
+    await env.ACCESS_BRIDGE_DB.prepare('INSERT OR IGNORE INTO credential_cache_config (principal_arn, last_cached_at) VALUES (?, 0)')
       .bind(BASE)
       .run();
-    await env.AccessBridgeDB.prepare('UPDATE credential_cache_config SET last_cached_at = 0').run();
+    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 0').run();
     stubSts();
 
     await new CredentialCacheRefreshTask().handle({} as ScheduledController, scopeEnv(), {} as ExecutionContext);
 
     // Target's chain is [Target, Mid, Base]: exactly one hop — Mid — is assumable ahead of time.
     expect(assumed).toEqual([MID]);
-    const cache = new CredentialsCacheDAO(env.AccessBridgeKV, [CACHE_KEY]);
+    const cache = new CredentialsCacheDAO(env.ACCESS_BRIDGE_KV, [CACHE_KEY]);
     expect(await cache.getCachedCredential(MID)).toBeDefined();
     expect(await cache.getCachedCredential(TARGET)).toBeUndefined();
     expect(await cache.getCachedCredential(BASE)).toBeUndefined();
@@ -137,9 +137,11 @@ describe('Credential pre-warm cron against real D1 and KV', () => {
     // Points at a principal with no credentials row, so its chain cannot be resolved.
     await store.storeCredentialRelationship(dangling, 'arn:aws:iam::555555555555:role/Nowhere');
     // Order: Dangling is the oldest, Target the next; batch size 1.
-    await env.AccessBridgeDB.prepare('UPDATE credential_cache_config SET last_cached_at = 5').run();
-    await env.AccessBridgeDB.prepare('UPDATE credential_cache_config SET last_cached_at = 1 WHERE principal_arn = ?').bind(dangling).run();
-    await env.AccessBridgeDB.prepare('UPDATE credential_cache_config SET last_cached_at = 2 WHERE principal_arn = ?').bind(TARGET).run();
+    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 5').run();
+    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 1 WHERE principal_arn = ?')
+      .bind(dangling)
+      .run();
+    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 2 WHERE principal_arn = ?').bind(TARGET).run();
     stubSts();
     const batchOfOne = scopeEnv({ NUMBER_OF_CREDENTIALS_TO_REFRESH: '1' });
 
@@ -189,7 +191,7 @@ describe('An over-long chain is refused whether or not a cached hop is warm', ()
   const DEEP_TARGET = 'arn:aws:iam::121212121212:role/DeepTarget';
 
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   afterEach(() => {
@@ -205,14 +207,14 @@ describe('An over-long chain is refused whether or not a cached hop is warm', ()
     // Registrations left by the block above share this table and this batch, and
     // one of them (`TARGET`, whose credential that block removes) fails on its own.
     // Drop them so the run counters below describe this chain and nothing else.
-    await env.AccessBridgeDB.prepare('DELETE FROM credential_cache_config WHERE principal_arn NOT IN (?, ?, ?)')
+    await env.ACCESS_BRIDGE_DB.prepare('DELETE FROM credential_cache_config WHERE principal_arn NOT IN (?, ?, ?)')
       .bind(DEEP_MID, DEEP_MID_TWO, DEEP_TARGET)
       .run();
     await store.storeCredential(DEEP_BASE, 'AKIABASEXAMPLE000000', 'baseSecretValue');
     await store.storeCredentialRelationship(DEEP_MID_TWO, DEEP_BASE);
     await store.storeCredentialRelationship(DEEP_MID, DEEP_MID_TWO);
     await store.storeCredentialRelationship(DEEP_TARGET, DEEP_MID);
-    await env.AccessBridgeDB.prepare('UPDATE credential_cache_config SET last_cached_at = 0').run();
+    await env.ACCESS_BRIDGE_DB.prepare('UPDATE credential_cache_config SET last_cached_at = 0').run();
   }
 
   function stubSts(): void {
@@ -240,7 +242,7 @@ describe('An over-long chain is refused whether or not a cached hop is warm', ()
 
     // The cron warmed `DEEP_MID_TWO` legally, off `DEEP_MID`'s own three-principal
     // chain, and could not warm `DEEP_TARGET`, whose chain runs past the limit.
-    const cache = new CredentialsCacheDAO(env.AccessBridgeKV, [CACHE_KEY]);
+    const cache = new CredentialsCacheDAO(env.ACCESS_BRIDGE_KV, [CACHE_KEY]);
     expect(await cache.getCachedCredential(DEEP_MID_TWO)).toBeDefined();
     expect(await cache.getCachedCredential(DEEP_TARGET)).toBeUndefined();
     expect(await latestRun()).toMatchObject({ items_processed: 1, items_failed: 1 });
@@ -270,17 +272,17 @@ describe('An over-long chain is refused whether or not a cached hop is warm', ()
 
 describe('Credential upserts do not rewrite the rest of the row', () => {
   beforeAll(async () => {
-    await applyMigrations(env.AccessBridgeDB);
+    await applyMigrations(env.ACCESS_BRIDGE_DB);
   });
 
   const ROLE = 'arn:aws:iam::123456789012:role/Upserted';
   const PARENT = 'arn:aws:iam::123456789012:user/parent';
 
   it('keeps assumed_by and the cache registration when the keys are stored again', async () => {
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [CREDENTIAL_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [CREDENTIAL_KEY], 3);
     await dao.storeCredential(PARENT, 'AKIAPARENTEXAMPLE0000', 'parentSecret');
     await dao.storeCredentialRelationship(ROLE, PARENT);
-    await env.AccessBridgeDB.prepare('INSERT OR IGNORE INTO credential_cache_config (principal_arn, last_cached_at) VALUES (?, 7)')
+    await env.ACCESS_BRIDGE_DB.prepare('INSERT OR IGNORE INTO credential_cache_config (principal_arn, last_cached_at) VALUES (?, 7)')
       .bind(ROLE)
       .run();
 
@@ -289,14 +291,14 @@ describe('Credential upserts do not rewrite the rest of the row', () => {
     const credential = await dao.getCredentialByPrincipalArn(ROLE);
     expect(credential).toMatchObject({ assumedBy: PARENT, accessKeyId: 'AKIAROLEEXAMPLE000000', secretAccessKey: 'roleSecret' });
     // INSERT OR REPLACE deleted the row first, which cascaded this away.
-    const config = await env.AccessBridgeDB.prepare('SELECT last_cached_at FROM credential_cache_config WHERE principal_arn = ?')
+    const config = await env.ACCESS_BRIDGE_DB.prepare('SELECT last_cached_at FROM credential_cache_config WHERE principal_arn = ?')
       .bind(ROLE)
       .first<{ last_cached_at: number }>();
     expect(config?.last_cached_at).toBe(7);
   });
 
   it('keeps the stored keys when the relationship is stored again', async () => {
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [CREDENTIAL_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [CREDENTIAL_KEY], 3);
     await dao.storeCredential(ROLE, 'AKIAROLEEXAMPLE000000', 'roleSecret', 'a-session-token');
     await dao.storeCredentialRelationship(ROLE, PARENT);
 
@@ -309,7 +311,7 @@ describe('Credential upserts do not rewrite the rest of the row', () => {
   });
 
   it('clears a stored session token when new keys carry none', async () => {
-    const dao = new CredentialsDAO(env.AccessBridgeDB as never, [CREDENTIAL_KEY], 3);
+    const dao = new CredentialsDAO(env.ACCESS_BRIDGE_DB as never, [CREDENTIAL_KEY], 3);
     await dao.storeCredential(ROLE, 'AKIAROLEEXAMPLE000000', 'roleSecret', 'a-session-token');
     await dao.storeCredential(ROLE, 'AKIAROLEEXAMPLE000000', 'roleSecret');
     const credential = await dao.getCredentialByPrincipalArn(ROLE);

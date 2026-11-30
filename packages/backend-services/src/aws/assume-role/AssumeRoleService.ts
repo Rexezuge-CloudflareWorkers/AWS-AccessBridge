@@ -13,7 +13,7 @@ import { resolveOwner } from '../../identity/resolveOwner';
 
 interface AssumeRoleServiceEnv extends ServiceEnv {
   // Narrowed from optional: chain walking needs the cache binding.
-  AccessBridgeKV: KVNamespace;
+  ACCESS_BRIDGE_KV: KVNamespace;
 }
 
 class AssumeRoleService {
@@ -40,15 +40,15 @@ class AssumeRoleService {
     const accountId: string = ArnUtil.getAccountIdFromArn(principalArn);
     const roleName: string = ArnUtil.getRoleNameFromArn(principalArn);
 
-    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.AccessBridgeDB);
+    const assumableRolesDAO: AssumableRolesDAO = new AssumableRolesDAO(this.env.ACCESS_BRIDGE_DB);
     const owner = await resolveOwner(this.identity, userEmail);
     await assumableRolesDAO.verifyUserHasAccessToRole(owner, accountId, roleName);
-    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.AccessBridgeDB);
+    const roleConfigsDAO: RoleConfigsDAO = new RoleConfigsDAO(this.env.ACCESS_BRIDGE_DB);
     const roleConfig: RoleConfig | undefined = await roleConfigsDAO.getRoleConfig(accountId, roleName);
 
     const credentialChain: CredentialChain = await this.credentials.getCredentialChainToFirstCachedPrincipal(principalArn);
 
-    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.AccessBridgeDB);
+    const userMetadataDAO: UserMetadataDAO = new UserMetadataDAO(this.env.ACCESS_BRIDGE_DB);
     // The anchor, not the presented address: the account row is keyed on the
     // anchor, and reading the current address here would return a session name
     // for a row that does not exist and change the STS RoleSessionName.

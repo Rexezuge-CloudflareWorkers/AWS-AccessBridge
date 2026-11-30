@@ -52,7 +52,7 @@ class CredentialStoreService {
 
   public async createCredentialsDAO(): Promise<CredentialsDAO> {
     const limit = ConfigurationManager.credential.getTrustChainLimit(this.env);
-    return new CredentialsDAO(this.env.AccessBridgeDB, await this.getEncryptionKeys(), limit);
+    return new CredentialsDAO(this.env.ACCESS_BRIDGE_DB, await this.getEncryptionKeys(), limit);
   }
 
   /**
@@ -64,11 +64,11 @@ class CredentialStoreService {
    * means there is no cache to invalidate, not a failure to report.
    */
   private async invalidateCachedCredential(principalArn: string): Promise<void> {
-    if (!this.env.AccessBridgeKV) {
+    if (!this.env.ACCESS_BRIDGE_KV) {
       return;
     }
     const { cache } = await this.encryptionKeys();
-    await new CredentialsCacheDAO(this.env.AccessBridgeKV, cache).invalidate(principalArn);
+    await new CredentialsCacheDAO(this.env.ACCESS_BRIDGE_KV, cache).invalidate(principalArn);
   }
 
   public async storeCredential(principalArn: string, accessKeyId: string, secretAccessKey: string, sessionToken?: string): Promise<void> {
@@ -104,7 +104,7 @@ class CredentialStoreService {
     // `assumed_by` is set, because only a principal that assumes another has a chain
     // with a hop to pre-assume; without any registration phase 1 of the cron
     // iterates nothing while reporting success.
-    await new CredentialCacheConfigDAO(this.env.AccessBridgeDB).create(principalArn);
+    await new CredentialCacheConfigDAO(this.env.ACCESS_BRIDGE_DB).create(principalArn);
   }
 
   public async removeCredential(principalArn: string): Promise<void> {
@@ -123,7 +123,7 @@ class CredentialStoreService {
     // `ON DELETE CASCADE`, but D1 does not enforce foreign keys by default, so
     // without this a deleted credential leaves a row the refresh task keeps
     // retrying and failing on.
-    await new CredentialCacheConfigDAO(this.env.AccessBridgeDB).delete(principalArn);
+    await new CredentialCacheConfigDAO(this.env.ACCESS_BRIDGE_DB).delete(principalArn);
   }
 
   public async validateCredentials(accessKeyId: string, secretAccessKey: string, sessionToken?: string): Promise<CallerIdentity> {

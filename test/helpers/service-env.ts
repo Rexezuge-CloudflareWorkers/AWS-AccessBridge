@@ -3,9 +3,9 @@ import type { ServiceEnv } from '@aws-access-bridge/backend-services/composition
 /**
  * A `ServiceEnv` for tests that exercise configuration rather than storage.
  *
- * `ServiceEnv` has exactly one required member, `AccessBridgeDB`, and everything else
+ * `ServiceEnv` has exactly one required member, `ACCESS_BRIDGE_DB`, and everything else
  * is optional configuration. That makes a config-focused test read `{}` when it means
- * "no configuration set" — which is the interesting case — so six `AccessAuthService`
+ * "no configuration set" — which is the interesting case — so six configuration
  * tests were passing partial literals like `{ DEMO_MODE: 'true' }` and being reported
  * as not assignable to `ServiceEnv`. Each needed a D1 binding it never queries.
  *
@@ -23,7 +23,7 @@ export function serviceEnv(overrides: Partial<ServiceEnv> = {}): ServiceEnv {
   };
 
   return {
-    AccessBridgeDB: {
+    ACCESS_BRIDGE_DB: {
       prepare: () => statement,
       batch: async () => [],
     },

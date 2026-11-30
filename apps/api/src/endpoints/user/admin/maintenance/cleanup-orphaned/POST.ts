@@ -124,7 +124,7 @@ interface CleanupOrphanedDataResponse extends IResponse {
 }
 
 interface CleanupOrphanedDataEnv extends IAdminEnv {
-  AccessBridgeDB: D1DatabaseSession;
+  ACCESS_BRIDGE_DB: D1DatabaseSession;
 }
 
 export { CleanupOrphanedDataRoute };

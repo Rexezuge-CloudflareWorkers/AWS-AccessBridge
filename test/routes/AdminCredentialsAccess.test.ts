@@ -11,7 +11,7 @@ import { AssumableRolesDAO } from '@aws-access-bridge/backend-data/dao/Assumable
 import { AwsAccountsDAO } from '@aws-access-bridge/backend-data/dao/AwsAccountsDAO';
 import { UserMetadataDAO } from '@aws-access-bridge/backend-data/dao/UserMetadataDAO';
 import { StsService } from '@aws-access-bridge/backend-services/aws/sts';
-import { createRouteContext } from '../helpers/route-context';
+import { createRouteContext, handleRoute } from '../helpers/route-context';
 
 vi.mock('@aws-access-bridge/backend-data/dao/CredentialsDAO');
 vi.mock('@aws-access-bridge/backend-data/dao/CredentialCacheConfigDAO');
@@ -49,7 +49,7 @@ describe('admin credentials routes', () => {
       body: { principalArn: USER_ARN, accessKeyId: 'AKIA', secretAccessKey: 'secret' },
       env: adminEnv(),
     });
-    await new StoreCredentialRoute({} as never).handle(c as never);
+    await handleRoute(new StoreCredentialRoute({} as never), c);
     expect(CredentialsDAO.prototype.storeCredential).toHaveBeenCalledWith(USER_ARN, 'AKIA', 'secret', undefined);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
@@ -61,18 +61,18 @@ describe('admin credentials routes', () => {
       body: { principalArn: ROLE_ARN, assumedBy: USER_ARN },
       env: adminEnv(),
     });
-    await new StoreCredentialRelationshipRoute({} as never).handle(c as never);
+    await handleRoute(new StoreCredentialRelationshipRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
 
     const bad = createRouteContext({ method: 'POST', body: { principalArn: 'nope', assumedBy: USER_ARN }, env: adminEnv() });
-    await new StoreCredentialRelationshipRoute({} as never).handle(bad as never);
+    await handleRoute(new StoreCredentialRelationshipRoute({} as never), bad);
     expect(bad.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'BadRequest' }) }), 400);
   });
 
   it('DELETE /user/admin/credentials/relationship removes credentials', async () => {
     vi.mocked(CredentialsDAO.prototype.removeCredential).mockResolvedValue(undefined);
     const c = createRouteContext({ method: 'DELETE', body: { principalArn: USER_ARN }, env: adminEnv() });
-    await new RemoveCredentialRelationshipRoute({} as never).handle(c as never);
+    await handleRoute(new RemoveCredentialRelationshipRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 
@@ -83,7 +83,7 @@ describe('admin credentials routes', () => {
       body: { accessKeyId: 'AKIA', secretAccessKey: 'secret' },
       env: adminEnv(),
     });
-    await new ValidateCredentialsRoute({} as never).handle(c);
+    await handleRoute(new ValidateCredentialsRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ valid: true, accountId: '123456789012' }));
   });
 
@@ -101,7 +101,7 @@ describe('admin credentials routes', () => {
       expiration: '2025-01-01T00:00:00Z',
     });
     const c = createRouteContext({ method: 'POST', body: { principalArn: ROLE_ARN }, env: adminEnv() });
-    await new TestCredentialChainRoute({} as never).handle(c as never);
+    await handleRoute(new TestCredentialChainRoute({} as never), c);
     expect(StsService.prototype.assumeRole).toHaveBeenCalledTimes(1);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ chain: expect.any(Array) }));
   });
@@ -120,7 +120,7 @@ describe('admin access routes', () => {
       body: { awsAccountId: '123456789012', roleName: 'Dev', userEmail: 'dev@example.com' },
       env: adminEnv(),
     });
-    await new GrantAccessRoute({} as never).handle(c);
+    await handleRoute(new GrantAccessRoute({} as never), c);
     expect(AssumableRolesDAO.prototype.grantUserAccessToRole).toHaveBeenCalledWith(
       { userId: null, anchorEmail: 'dev@example.com' },
       '123456789012',
@@ -135,7 +135,7 @@ describe('admin access routes', () => {
       body: { awsAccountId: 'abc', roleName: 'Dev' },
       env: adminEnv(),
     });
-    await new GrantAccessRoute({} as never).handle(c);
+    await handleRoute(new GrantAccessRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ Exception: expect.objectContaining({ Type: 'BadRequest' }) }), 400);
   });
 
@@ -146,7 +146,7 @@ describe('admin access routes', () => {
       body: { awsAccountId: '123456789012', roleName: 'Dev' },
       env: adminEnv(),
     });
-    await new RevokeAccessRoute({} as never).handle(c);
+    await handleRoute(new RevokeAccessRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 });

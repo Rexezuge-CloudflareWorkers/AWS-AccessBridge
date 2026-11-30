@@ -4,6 +4,7 @@ import type { ActivityContext, IEnv, IRequest, IResponse } from '@/endpoints/IAc
 import { IAdminActivityAPIRoute } from '@/endpoints/IAdminActivityAPIRoute';
 import { BadRequestError, DatabaseError, ForbiddenError, MethodNotAllowedError } from '@rexezuge/errors';
 import { UserMetadataDAO } from '@aws-access-bridge/backend-data/dao/UserMetadataDAO';
+import { handleRoute } from '../helpers/route-context';
 
 vi.mock('@aws-access-bridge/backend-data/dao/UserMetadataDAO');
 // Migration 0032: account resolution consults the address registry before the
@@ -55,7 +56,7 @@ function createContext(): ActivityContext<IEnv> {
       header: () => {},
     },
     env: {
-      AccessBridgeDB: { withSession: vi.fn().mockReturnValue({ mockSession: true }) },
+      ACCESS_BRIDGE_DB: { withSession: vi.fn().mockReturnValue({ mockSession: true }) },
     },
     get: vi.fn().mockReturnValue('user@example.com'),
     header: vi.fn(),
@@ -72,20 +73,20 @@ describe('IActivityAPIRoute', () => {
 
   it('returns plain object responses as JSON', async () => {
     const c = createContext();
-    await new OkRoute({} as never).handle(c);
+    await handleRoute(new OkRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith({ ok: true });
   });
 
   it('passes rawBody responses through as body', async () => {
     const c = createContext();
-    await new RawRoute({} as never).handle(c);
+    await handleRoute(new RawRoute({} as never), c);
     expect(c.body).toHaveBeenCalledWith('plain-text');
     expect(c.header).toHaveBeenCalledWith('content-type', 'text/plain');
   });
 
   it('maps client errors to their type and code', async () => {
     const c = createContext();
-    await new FailRoute(new BadRequestError('bad input')).handle(c);
+    await handleRoute(new FailRoute(new BadRequestError('bad input')), c);
     expect(c.json).toHaveBeenCalledWith({ Exception: { Type: new BadRequestError('x').type, Message: 'bad input' } }, 400);
   });
 
@@ -94,7 +95,8 @@ describe('IActivityAPIRoute', () => {
     // column names, constraint names, statement offsets), so a 5xx must fall
     // through to the same generic body as any other server-side fault.
     const c = createContext();
-    await new FailRoute(new DatabaseError('D1_ERROR: SELECT * FROM credentials: SQLITE_ERROR: no such column: secret at offset 42')).handle(
+    await handleRoute(
+      new FailRoute(new DatabaseError('D1_ERROR: SELECT * FROM credentials: SQLITE_ERROR: no such column: secret at offset 42')),
       c,
     );
     expect(c.json).toHaveBeenCalledWith(
@@ -109,7 +111,7 @@ describe('IActivityAPIRoute', () => {
 
   it('still surfaces client errors with their own message', async () => {
     const c = createContext();
-    await new FailRoute(new BadRequestError('q is required')).handle(c);
+    await handleRoute(new FailRoute(new BadRequestError('q is required')), c);
     expect(c.json).toHaveBeenCalledWith({ Exception: { Type: new BadRequestError('q is required').type, Message: 'q is required' } }, 400);
   });
 });
@@ -122,14 +124,14 @@ describe('IAdminActivityAPIRoute', () => {
   it('delegates for superadmins outside demo mode', async () => {
     vi.mocked(UserMetadataDAO.prototype.isSuperAdmin).mockResolvedValue(true);
     const c = createContext();
-    await new AdminOkRoute({} as never).handle(c);
+    await handleRoute(new AdminOkRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith({ ok: true });
   });
 
   it('rejects non-superadmins', async () => {
     vi.mocked(UserMetadataDAO.prototype.isSuperAdmin).mockResolvedValue(false);
     const c = createContext();
-    await new AdminOkRoute({} as never).handle(c);
+    await handleRoute(new AdminOkRoute({} as never), c);
     // 403, not 401: the caller is authenticated by Cloudflare Access and simply
     // lacks the role, so a 401 would tell them to sign in again, which cannot help.
     expect(c.json).toHaveBeenCalledWith(
@@ -141,7 +143,7 @@ describe('IAdminActivityAPIRoute', () => {
   it('rejects admin operations in demo mode', async () => {
     const c = createContext();
     (c.env as unknown as Record<string, unknown>)['DEMO_MODE'] = 'true';
-    await new AdminOkRoute({} as never).handle(c);
+    await handleRoute(new AdminOkRoute({} as never), c);
     expect(c.json).toHaveBeenCalledWith(
       expect.objectContaining({ Exception: expect.objectContaining({ Type: expect.any(String) }) }),
       expect.any(Number),

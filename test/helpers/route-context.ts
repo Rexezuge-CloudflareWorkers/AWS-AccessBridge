@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { errorResponseFromUnknown } from '@rexezuge/http';
 import type { ActivityContext, IEnv } from '@/endpoints/IActivityAPIRoute';
 
 interface RouteContextOptions {
@@ -33,7 +34,7 @@ function createRouteContext<TEnv extends IEnv>(options?: RouteContextOptions): A
       header: () => {},
     },
     env: {
-      AccessBridgeDB: database,
+      ACCESS_BRIDGE_DB: database,
       ...env,
     },
     get: vi.fn().mockReturnValue(email),
@@ -44,5 +45,20 @@ function createRouteContext<TEnv extends IEnv>(options?: RouteContextOptions): A
   } as unknown as ActivityContext<TEnv>;
 }
 
-export { createRouteContext };
+/**
+ * Run a route the way the worker does: the route throws, the kit's error boundary answers. Routes no longer map their
+ * own errors, so a suite that asserts the wire response routes the rejection through the same mapper (`onError` uses it).
+ */
+async function handleRoute(route: { handle(c: never): unknown }, c: unknown): Promise<unknown> {
+  try {
+    return await route.handle(c as never);
+  } catch (error: unknown) {
+    const context = c as { json(body: unknown, status?: number, headers?: Record<string, string>): Response };
+    return errorResponseFromUnknown(error, (body, status, headers) =>
+      headers === undefined || Object.keys(headers).length === 0 ? context.json(body, status) : context.json(body, status, headers),
+    );
+  }
+}
+
+export { createRouteContext, handleRoute };
 export type { RouteContextOptions };

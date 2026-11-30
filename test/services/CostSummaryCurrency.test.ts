@@ -16,7 +16,7 @@ function db(): never {
   return { prepare: () => chain } as never;
 }
 
-const ENV = { AccessBridgeDB: db() } as never;
+const ENV = { ACCESS_BRIDGE_DB: db() } as never;
 
 function service(): CostService {
   vi.mocked(UserEmailDAO.prototype.get).mockResolvedValue(null);

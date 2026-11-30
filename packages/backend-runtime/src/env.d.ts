@@ -1,7 +1,7 @@
 declare global {
   interface Env {
-    AccessBridgeKV: KVNamespace;
-    AccessBridgeDB: D1Database;
+    ACCESS_BRIDGE_KV: KVNamespace;
+    ACCESS_BRIDGE_DB: D1Database;
     // The two per-feature credential keys and the HMAC secret for internal
     // self-calls, declared in `apps/api/wrangler.template.jsonc` and the
     // generated `CloudflareEnv` as well. The two `CREDENTIAL_*` bindings were
