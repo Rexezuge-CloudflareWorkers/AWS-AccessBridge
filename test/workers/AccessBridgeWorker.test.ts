@@ -1,6 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccessBridgeWorker } from '@/workers/AccessBridgeWorker';
 
+/**
+ * The embedded shell is a build artifact, not source: `apps/api/src/generated/spa-shell.ts` is
+ * gitignored, `postinstall` writes the *empty* stub when it is absent, and CI's `unit-tests` job
+ * runs before `build-web`. Asserting on a phrase from the real build therefore failed on every
+ * checkout where the build had not run — `SPA_HTML` was `''`, so the catch-all answered a blank
+ * page and the assertion read a routing test as a missing build.
+ *
+ * What the catch-all promises is that these paths serve whatever `SPA_HTML` holds, so this suite
+ * supplies a known shell rather than reading the generated one. That the real build embeds usable
+ * HTML is `verify:spa-shell`'s claim, measured in `checks:fast` after the web build.
+ */
+const { SPA_SHELL } = vi.hoisted(() => ({
+  SPA_SHELL:
+    '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>AWS AccessBridge</title></head><body><div id="root"></div></body></html>',
+}));
+
+vi.mock('@/generated/spa-shell', () => ({ SPA_HTML: SPA_SHELL }));
+
 type TestEnv = Env;
 
 function createExecutionContext(): ExecutionContext {
