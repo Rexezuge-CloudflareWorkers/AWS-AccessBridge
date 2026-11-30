@@ -23,3 +23,37 @@ jobs:
       # Its own job, so it runs the coverage suite itself before reading coverage/lcov.info.
       extra-gates: |
         pnpm run test:coverage && pnpm run check:coverage-floor
+
+  # Repo-owned: the smoke tests need the `floci` AWS emulator on 127.0.0.1:4566 as a service container, which a reusable
+  # workflow's `extra-gates` (plain jobs) cannot declare.
+  floci-smoke:
+    name: Floci Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      FLOCI_ENDPOINT: http://127.0.0.1:4566
+
+    services:
+      floci:
+        image: floci/floci:2.2.0
+        ports:
+          - 4566:4566
+        env:
+          FLOCI_SERVICES_RDS_MOCK: 'true'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Environment
+        uses: Rexezuge-CloudflareWorkers/SDK/.github/actions/setup-env@v1
+
+      - name: Run Floci Smoke Tests
+        uses: Rexezuge-CloudflareWorkers/SDK/.github/actions/retry-step@v1
+        with:
+          command: pnpm run test:floci
+          max_attempts: '2'
