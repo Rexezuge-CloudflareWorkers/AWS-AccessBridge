@@ -27,7 +27,7 @@
     "@rexezuge/web": "catalog:",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
-    "hono": "^4.13.16",
+    "hono": "^4.13.23",
     "i18next": "^27.2.2",
     "jose": "^6.2.13",
     "react": "^19.3.1",
