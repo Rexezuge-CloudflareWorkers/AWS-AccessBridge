@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createLogger, isSecretKey, REDACTED, redactFields, redactMessage, redactValue } from '@aws-access-bridge/shared/utils/Logger';
+import {
+  createLogger,
+  defaultLogSink,
+  isSecretKey,
+  REDACTED,
+  redactFields,
+  redactMessage,
+  redactValue,
+} from '@aws-access-bridge/shared/utils/Logger';
 import { resetLogLevelForTests, resolveLogLevel, setLogLevel } from '@rexezuge/runtime';
 import type { LogLevel } from '@rexezuge/runtime';
 
@@ -236,5 +244,34 @@ describe('createLogger', () => {
     // guard is reached.
     const fields = calls[0].fields as { self: { self: { note: string } } };
     expect(fields.self.self.note).toBe('[CIRCULAR]');
+  });
+});
+
+describe('defaultLogSink', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("puts the kit redactor behind this repository's, so a shape only the kit knows is scrubbed", () => {
+    // `Bearer …` is in the kit's patterns and not in the local deny-list: handed straight to the sink (as a caller that
+    // bypasses `createLogger` would), the composed sink must still not write it.
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    defaultLogSink('error', 'upstream rejected Authorization: Bearer abcdefghijklmnopqrstuvwx', [
+      'rejected Bearer abcdefghijklmnopqrstuvwx',
+      { note: 'x', headers: { cookie: 'session=abc' } },
+    ]);
+    expect(spy).toHaveBeenCalledTimes(1);
+    const written = String(spy.mock.calls[0]?.[0]);
+    expect(written).not.toContain('abcdefghijklmnopqrstuvwx');
+  });
+
+  it('keeps the local strictness: an Error is reduced to its message and a deny-listed key is redacted', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = new Error('refresh failed');
+    createLogger().error('boom', { error, secretAccessKey: 'wJalrXUtnFEMI' });
+    const written = String(spy.mock.calls[0]?.[0]);
+    expect(written).toContain('refresh failed');
+    expect(written).not.toContain('wJalrXUtnFEMI');
+    expect(written).not.toContain('at ');
   });
 });
