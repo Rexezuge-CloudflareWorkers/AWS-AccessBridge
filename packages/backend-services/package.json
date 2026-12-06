@@ -50,7 +50,7 @@
     "@rexezuge/http": "catalog:",
     "@rexezuge/runtime": "catalog:",
     "@rexezuge/shared": "catalog:",
-    "hono": "4.13.16",
+    "hono": "4.13.23",
     "jose": "^6.2.13"
   },
   "devDependencies": {
