@@ -72,6 +72,8 @@ Plain `pnpm` is canonical — no `source ~/.customrc`, no `volta run` prefix. `p
 
 `.rexezuge.jsonc` declares the repo (features, layers, the coverage floor); `rexezuge doctor --json` scores it (`rexezuge sync` regenerates the workflow callers, the tsconfigs and `.nvmrc`). `eslint.config.mjs`, `vitest.config.mts` and `test/integration/vitest.config.mts` are on the kit's factories; the SPA's Vite config is `defineWebViteConfig`. Deploy, init-secrets, backup, migrations, god-files, locales and the SPA shell are `rexezuge` commands, so none of that code lives here.
 
+**Every `@rexezuge/*` catalog entry moves in lockstep.** SDK 2.0 is all-or-nothing: bumping only `@rexezuge/http` leaves the rest at 1.22.1, so pnpm installs two copies of `contracts`/`errors`/`shared`. `doctor`'s `lockfile.single-version` fails, and the branded `Endpoint` from the repo's contracts no longer satisfies the one the 2.0 adapter expects — a typecheck error that names a missing brand rather than a mixed install. Bump the whole `catalog:` block and regenerate the lockfile in the same change.
+
 Kept local, each for a specific reason:
 
 | Kept                                           | Why                                                                                                                                                                                                           |

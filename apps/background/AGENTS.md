@@ -30,11 +30,11 @@ The `already_running` guard also expires: the kit's `maxRunAgeMs()` (15 minutes)
 
 ## The template bases
 
-| Base                        | Abstract members                                                                                            | Extended by                                                                                                                                                                    |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CronTask`                  | `handleScheduledTask`                                                                                       | every task; also writes `background_task_runs` for any task overriding `getTaskType()`; every task returns a `TaskRunSummary`                                                  |
-| `AbstractPruningTask` (kit) | `retentionDays`, `createTarget`                                                                             | `AuditLogCleanupTask`, `BackgroundTaskRunPruningTask`; built per run with the D1 binding, because the kit's `handle` is `@final` and cannot capture `env` for the run recorder |
-| `AbstractCollectionTask`    | `collectionType`, `maxAccountsPerCollection`, `collectionIntervalHours`, `sessionName`, `collectForAccount` | `CostDataCollectionTask`, `ResourceInventoryCollectionTask`                                                                                                                    |
+| Base                        | Abstract members                                                                                            | Extended by                                                                                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CronTask`                  | `handleScheduledTask`                                                                                       | every task; also writes `background_task_runs` for any task overriding `getTaskType()`; every task returns a `TaskRunSummary`                                 |
+| `AbstractPruningTask` (kit) | `retentionDays`, `createTarget`                                                                             | `AuditLogCleanupTask`, `BackgroundTaskRunPruningTask`; built per run with the D1 binding the kit hands to `createRunRecorder(env)` — its `handle` is `@final` |
+| `AbstractCollectionTask`    | `collectionType`, `maxAccountsPerCollection`, `collectionIntervalHours`, `sessionName`, `collectForAccount` | `CostDataCollectionTask`, `ResourceInventoryCollectionTask`                                                                                                   |
 
 `CronTask` is a thin subclass of `@rexezuge/runtime`'s `AbstractScheduledTask` — it does three things and no more.
 
@@ -44,13 +44,13 @@ The template records `failRun` **and re-raises the original error**: the run row
 
 ### It owns a `SubrequestCounter` per invocation
 
-A fresh counter per `handle` call, not per task instance: a task constructed but never run should not carry a stale tally. It is reachable as `this.meter` for the DAOs a task builds, and passing it matters — D1 counts its own statements against the per-invocation ceiling, and a DAO that spends one without telling anybody makes every number that budgets work wrong. See [`packages/backend-data/AGENTS.md`](../../packages/backend-data/AGENTS.md).
+A fresh counter per `handle` call, not per task instance: a task constructed but never run should not carry a stale tally. The reset lives in `CronTask`'s `beginInvocation(env)` override — the kit's `@final` `handle` calls it before it creates the run recorder, so overriding `handle` just to capture `env` is both unnecessary and refused at construction in SDK 2.0. The counter is reachable as `this.meter` for the DAOs a task builds, and passing it matters — D1 counts its own statements against the per-invocation ceiling, and a DAO that spends one without telling anybody makes every number that budgets work wrong. See [`packages/backend-data/AGENTS.md`](../../packages/backend-data/AGENTS.md).
 
-`CronTask.assertSubrequestBudget(operations, what)` refuses a whole sweep that cannot fit, naming what was refused rather than delegating to the kit's request-shaped phrasing ("send fewer items at once"), because a cron sweep's accounts stay due — the honest answer is _which sweep ran out and how many it left_. `AbstractCollectionTask` calls it with `principalArns.length * STATEMENTS_PER_ACCOUNT`.
+`CronTask.assertSubrequestBudget(operations, what)` refuses a whole sweep that cannot fit, naming what was refused rather than delegating to the kit's request-shaped phrasing ("send fewer items at once"), because a cron sweep's accounts stay due — the honest answer is _which sweep ran out and how many it left_. It reads the budget through `this.meter`, so a subclass narrowing the meter and the refusal agree. `AbstractCollectionTask` calls it with `principalArns.length * STATEMENTS_PER_ACCOUNT`.
 
-### `createRunRecorder` is the Factory-Method seam
+### `createRunRecorder(env)` is the Factory-Method seam
 
-A test substitutes the run recorder here. The base asks for one only when `getTaskType()` has opted in, so a task that does not report never constructs a recorder.
+The kit hands the invocation's bindings to this override; `CronTask` uses them to bind the DAO, and a test substitutes the port here. The base asks for one only when `getTaskType()` has opted in, so a task that does not report never constructs a recorder.
 
 `AbstractCollectionTask` stamps `last_attempt_at` on every attempt — success, empty result, or failure — and advances `last_collected_at` only when `collectForAccount` reported data, so a failing or empty account is retried on the next interval rather than the next tick and cannot starve the healthy accounts behind it. One exception: a D1 daily-write-limit pause stops the sweep without stamping, so the remaining accounts stay due rather than burning their attempt clocks past the reset. Ordering is on the attempt clock; migration `0033` added the column and backfilled it from `last_collected_at`.
 

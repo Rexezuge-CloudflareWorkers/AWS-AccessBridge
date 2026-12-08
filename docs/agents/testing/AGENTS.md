@@ -16,6 +16,8 @@ Two Vitest projects: `backend` (`test/**/*.test.ts`) and `web` (`test/**/*.test.
 
 `test/floci/**` is excluded from both projects, and `test:floci` is deliberately **not** in `pnpm run checks`, so the local gate never needs a container.
 
+**SDK 2.0 moved the test seams to `/testing` subpaths.** `resetLogLevelForTests` (and `resetBreakerForTests`) come from `@rexezuge/runtime/testing`; rate-limit seams come from `@rexezuge/http/testing`; the `cloudflare:workers` stand-in is `@rexezuge/testing/cloudflare-workers`, re-exported locally by `test/mocks/cloudflare-workers.ts` because the Vitest factory still resolves a file path. The root-barrel aliases and `@rexezuge/tooling/test/mocks/cloudflare-workers` were removed — an import that still typechecks against a 1.x catalogue breaks as soon as the lockstep bump lands. Likewise `toErrorResponse` is now `errorResponseFromUnknown` from `@rexezuge/http`.
+
 **`vi.spyOn` does not work on an ESM module namespace** — the namespace is frozen, so the spy silently does nothing and the real implementation is reached instead. Mock collaborators with `vi.mock` plus a mutable holder (`test/middleware/AuthChain.test.ts`, `test/tasks/CollectionTasks.test.ts`), not a namespace spy.
 
 Integration tests in `test/integration/` use `@cloudflare/vitest-pool-workers` (no V8 coverage — no thresholds there, omitted intentionally).

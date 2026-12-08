@@ -8,7 +8,8 @@ import {
   redactMessage,
   redactValue,
 } from '@aws-access-bridge/shared/utils/Logger';
-import { resetLogLevelForTests, resolveLogLevel, setLogLevel } from '@rexezuge/runtime';
+import { resolveLogLevel, setLogLevel } from '@rexezuge/runtime';
+import { resetLogLevelForTests } from '@rexezuge/runtime/testing';
 import type { LogLevel } from '@rexezuge/runtime';
 
 /**

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BadRequestError, UnauthorizedError, ForbiddenError, InternalServerError } from '@rexezuge/errors';
-import { toErrorResponse } from '@rexezuge/http';
+import { errorResponseFromUnknown } from '@rexezuge/http';
 
 interface Envelope {
   Exception: { Type: string; Message: string };
@@ -17,11 +17,11 @@ interface Envelope {
  * is why these expectations are unchanged — that is the whole point of them.
  */
 async function respond(error: unknown): Promise<{ status: number; body: Envelope }> {
-  const response = toErrorResponse(error, (body: unknown, status: number) => Response.json(body, { status }));
+  const response = errorResponseFromUnknown(error, (body: unknown, status: number) => Response.json(body, { status }));
   return { status: response.status, body: (await response.json()) as Envelope };
 }
 
-describe('toErrorResponse', () => {
+describe('errorResponseFromUnknown', () => {
   it('answers a BadRequestError as 400 in the {Exception:{…}} dialect', async () => {
     expect(await respond(new BadRequestError('test bad request'))).toEqual({
       status: 400,

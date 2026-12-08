@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { removeCredentialRelationship, storeCredentialRelationship, storeCredentials } from '../../services/adminService';
 import { LoadingButton } from '@rexezuge/web';
 import { FocusInput } from '@rexezuge/web';
-import { cardStyle } from '@rexezuge/web';
+import { cardStyle } from '../../lib/legacyStyles';
 import type { ShowMessage } from '../../hooks/useToast';
 import { toErrorMessage } from '../../lib/errors';
 

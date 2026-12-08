@@ -11,7 +11,7 @@ import { EmptyState, Spinner } from '@rexezuge/web';
 import { Pagination } from '@rexezuge/web';
 import { queryAuditLogs } from '../services/auditService';
 import type { AuditLogEntry } from '../services/auditService';
-import { cardStyle, tableCardStyle, inputStyle, btnBlueStyle, thStyle, tdStyle } from '@rexezuge/web';
+import { cardStyle, tableCardStyle, inputStyle, btnBlueStyle, thStyle, tdStyle } from '../lib/legacyStyles';
 
 interface AuditLogsTabProps {
   showMessage: ShowMessage;

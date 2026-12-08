@@ -28,8 +28,6 @@ interface IEnv extends ScheduledTaskEnv {
  * silently would have left a caller believing it had scoped a run when it had not.
  */
 abstract class CronTask<TEnv extends IEnv = IEnv> extends AbstractScheduledTask<TEnv> {
-  private env: TEnv | null = null;
-
   private counter: SubrequestMeter = UNMETERED_SUBREQUESTS;
 
   /**
@@ -54,42 +52,35 @@ abstract class CronTask<TEnv extends IEnv = IEnv> extends AbstractScheduledTask<
    * honest answer is which sweep ran out and how many it left.
    */
   protected assertSubrequestBudget(operations: number, what: string): void {
-    if (operations > this.counter.remaining) {
+    // Read through `meter`, not the private field: a subclass can narrow the
+    // meter for a unit of work, and the refusal must report the same budget the
+    // DAOs it guards are charged against.
+    if (operations > this.meter.remaining) {
       throw new Error(
-        `${what} needs ${operations} database operations and this invocation has ${this.counter.remaining} left. The accounts stay due for the next cron.`,
+        `${what} needs ${operations} database operations and this invocation has ${this.meter.remaining} left. The accounts stay due for the next cron.`,
       );
     }
   }
 
   /**
-   * The D1 binding from the current invocation, or `null` when there is none.
-   *
-   * Read lazily because a task that does not report never constructs a recorder,
-   * so there is nothing to look up: the base asks for one only when
-   * `getTaskType()` has opted in.
+   * Bind the run recorder from the invocation's D1 binding. The kit hands `env`
+   * to this Factory Method precisely so the `@final` `handle` need not be
+   * overridden just to capture it.
    */
-  protected override createRunRecorder(): TaskRunRecorder | null {
-    const database = this.env?.ACCESS_BRIDGE_DB;
-    return database ? pruningRunRecorder(database) : null;
+  protected override createRunRecorder(env: TEnv): TaskRunRecorder | null {
+    return pruningRunRecorder(env.ACCESS_BRIDGE_DB);
   }
 
   /**
-   * The ambient platform types, not the kit's structural ones.
+   * Reset the per-invocation subrequest counter before the run is recorded.
    *
-   * `ScheduledController` and `ExecutionContext` are globals in a Wrangler
-   * project, and the real ones carry `retry()`/`waitUntil()` that the structural
-   * shapes do not. `CollectionWorkflow` hands both to a step callback, so a
-   * narrower parameter here would be a cast at the call site instead.
-   *
-   * `env` keeps the template's `TEnv` rather than widening to the ambient `Env`:
-   * widening it here would make the override incompatible with the base, and
-   * `CollectionWorkflow` is the one place where the ambient env meets a task's
-   * declared bindings — so the cast belongs there, once, where it can be read.
+   * The registry reuses task instances, so the counter has to start at zero on
+   * every tick. This hook runs ahead of the kit's `@final` `handle` and outside
+   * the run record: a throw here would be unrecorded, so resetting a counter is
+   * all it does.
    */
-  public override async handle(event: ScheduledController, env: TEnv, ctx: ExecutionContext): Promise<void> {
-    this.env = env;
+  protected override beginInvocation(_env: TEnv): void {
     this.counter = new SubrequestCounter();
-    await super.handle(event, env, ctx);
   }
 }
 

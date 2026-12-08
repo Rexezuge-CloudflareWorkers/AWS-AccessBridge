@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ConflictError, ServiceError, NotFoundError } from '@rexezuge/errors';
 import { ErrorDeserializationUtil } from '@aws-access-bridge/backend-services/error/ErrorDeserializationUtil';
-import { toErrorResponse } from '@rexezuge/http';
+import { errorResponseFromUnknown } from '@rexezuge/http';
 
 describe('NotFoundError', () => {
   it('is a 404 that is not retryable and extends the taxonomy', () => {
@@ -19,7 +19,9 @@ describe('NotFoundError', () => {
   });
 
   it('answers 404 through the shared mapper', async () => {
-    const response = toErrorResponse(new NotFoundError('no such team'), (body: unknown, status: number) => Response.json(body, { status }));
+    const response = errorResponseFromUnknown(new NotFoundError('no such team'), (body: unknown, status: number) =>
+      Response.json(body, { status }),
+    );
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ Exception: { Type: 'NotFound', Message: 'no such team' } });
   });

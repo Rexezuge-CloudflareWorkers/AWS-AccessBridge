@@ -16,4 +16,4 @@
  * that expects a path: the copy cannot drift back into being partial, because
  * there is nothing left here to drift.
  */
-export * from '@rexezuge/tooling/test/mocks/cloudflare-workers';
+export * from '@rexezuge/testing/cloudflare-workers';

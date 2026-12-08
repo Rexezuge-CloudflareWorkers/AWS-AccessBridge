@@ -41,9 +41,9 @@ class StubTask extends CronTask<IEnv> {
     return 'stub-task';
   }
 
-  protected override createRunRecorder(): TaskRunRecorder | null {
+  protected override createRunRecorder(env: IEnv): TaskRunRecorder | null {
     this.recorderCalls += 1;
-    this.recorder = super.createRunRecorder();
+    this.recorder = super.createRunRecorder(env);
     return this.recorder;
   }
 

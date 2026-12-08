@@ -10,6 +10,8 @@ Vite React SPA served at `/user/` — the canonical entry, protected by Cloudfla
 
 ## Shared web primitives come from the SDK
 
+SDK 2.0 removed the kit's deprecated inline-style tokens (`cardStyle`, `inputStyle`, `tableCardStyle`, `thStyle`, `tdStyle`, `btnBlueStyle`, `btnGreenStyle`, `btnSmallStyle`). The admin tables and team sections still render with inline styles, so their exact 1.x values now live in `src/lib/legacyStyles.ts` — a local module, not a re-import from the kit. New surfaces use the kit's class-based primitives below.
+
 Use `@rexezuge/web` for converged controls (`Spinner`, `Pagination`, `FocusInput`, `LoadingButton`, `LanguageSelector`, `ModalShell`, `NoticeBar`, `EmptyState`, `TypeToConfirmModal`, `ReadOnlyField`, `RefreshButton`, `Unauthorized`, `ConfirmDeleteModal`) and hooks (`useCurrentUser`, `useNotice`, `useCopyToClipboard`). Keep app-only pages, feature widgets, translations, and the backend-authoritative language save flow local. Map app labels through component props; do not fork a shared control just to call i18next. `globals.css` supplies the SDK's shared color variables — all 22 of them — **but the variables are necessary, not sufficient.** The kit's controls render the scanner's utility class names, and the scan root is the Vite project root, which excludes `node_modules`, so an adopted control is silent — its markup renders, its classes do not — unless `globals.css` names the kit as a source:
 
     @source '../node_modules/@rexezuge/web/dist';
