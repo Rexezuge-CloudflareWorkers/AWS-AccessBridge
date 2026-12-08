@@ -8,7 +8,7 @@ import { DEFAULT_TEAM_ROLE, isTeamRole } from '../../lib/teamRoles';
 import type { TeamRole } from '../../services/teamsService';
 import { FocusInput } from '@rexezuge/web';
 import { Spinner } from '@rexezuge/web';
-import { cardStyle, inputStyle, tableCardStyle, thStyle, tdStyle, btnGreenStyle, btnSmallStyle } from '@rexezuge/web';
+import { cardStyle, inputStyle, tableCardStyle, thStyle, tdStyle, btnGreenStyle, btnSmallStyle } from '../../lib/legacyStyles';
 
 interface TeamMembersSectionProps {
   members: TeamMember[];

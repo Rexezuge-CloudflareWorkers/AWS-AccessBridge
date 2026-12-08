@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { disableDataCollection, enableDataCollection } from '../../services/adminService';
 import { LoadingButton } from '@rexezuge/web';
 import { FocusInput } from '@rexezuge/web';
-import { cardStyle, inputStyle } from '@rexezuge/web';
+import { cardStyle, inputStyle } from '../../lib/legacyStyles';
 import type { ShowMessage } from '../../hooks/useToast';
 import { toErrorMessage } from '../../lib/errors';
 

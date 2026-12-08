@@ -5,6 +5,8 @@ import { AuditLogCleanupTask } from '@aws-access-bridge/background/scheduled/Aud
 import { CronTask } from '@aws-access-bridge/background/scheduled/CronTask';
 import type { IEnv } from '@aws-access-bridge/background/scheduled/CronTask';
 import type { TaskRunSummary } from '@rexezuge/runtime';
+import { SubrequestCounter } from '@rexezuge/shared';
+import type { SubrequestMeter } from '@rexezuge/shared';
 
 vi.mock('@aws-access-bridge/backend-data/dao/AuditLogDAO');
 
@@ -63,6 +65,36 @@ describe('CronTask run tracking', () => {
       itemsFailed: 0,
       summary: 'ok',
     });
+  });
+
+  it('refuses a sweep that cannot fit, naming what was refused', async () => {
+    // A cron sweep's accounts stay due, so the error has to say which sweep ran
+    // out and how much budget was left — not the kit's request-shaped advice.
+    class OverBudgetTask extends CronTask<IEnv> {
+      // The unit suite cannot know the platform's ceiling; a finite meter here
+      // exercises the refusal without pretending the ambient one has a number.
+      private readonly tight: SubrequestMeter = new SubrequestCounter(3);
+
+      protected override get meter(): SubrequestMeter {
+        return this.tight;
+      }
+
+      protected override getTaskType(): string {
+        return 'over-budget-task';
+      }
+
+      protected async handleScheduledTask(): Promise<TaskRunSummary> {
+        this.assertSubrequestBudget(4, 'cost collection');
+        return { itemsProcessed: 0, itemsFailed: 0 };
+      }
+    }
+    vi.mocked(BackgroundTaskRunDAO.prototype.startRun).mockResolvedValue('run-budget');
+    vi.mocked(BackgroundTaskRunDAO.prototype.failRun).mockResolvedValue(undefined);
+
+    await expect(new OverBudgetTask().handle(createEvent(), runEnv(), {} as unknown as ExecutionContext)).rejects.toThrow(
+      'cost collection needs 4 database operations and this invocation has 3 left',
+    );
+    expect(BackgroundTaskRunDAO.prototype.failRun).toHaveBeenCalledWith('run-budget', expect.stringContaining('cost collection'));
   });
 
   it('records the failure, then rethrows so the caller sees the cron failed', async () => {

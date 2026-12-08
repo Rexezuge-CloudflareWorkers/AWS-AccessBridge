@@ -7,7 +7,7 @@ import { formatUnixDate } from '../../lib/format';
 import { DEFAULT_TEAM_ID } from '../../lib/constants';
 import { FocusInput } from '@rexezuge/web';
 import { Spinner } from '@rexezuge/web';
-import { cardStyle, btnGreenStyle, btnSmallStyle } from '@rexezuge/web';
+import { cardStyle, btnGreenStyle, btnSmallStyle } from '../../lib/legacyStyles';
 
 interface TeamListSectionProps {
   teams: Team[];
