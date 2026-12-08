@@ -44,7 +44,7 @@ overrides:
 catalog:
   '@rexezuge/cli': 1.22.1
   '@rexezuge/contracts': 1.22.1
-  '@rexezuge/d1': 1.22.1
+  '@rexezuge/d1': 2.0.0
   '@rexezuge/errors': 1.22.1
   '@rexezuge/http': 1.22.1
   '@rexezuge/i18n': 1.22.1
