@@ -356,8 +356,8 @@ importers:
         specifier: 4.13.13
         version: 4.13.13
       jose:
-        specifier: ^6.2.13
-        version: 6.2.18
+        specifier: ^6.3.1
+        version: 6.3.1
     devDependencies:
       '@types/node':
         specifier: 26.6.6
@@ -477,8 +477,8 @@ importers:
         specifier: ^27.2.11
         version: 27.2.11(typescript@6.0.3)
       jose:
-        specifier: ^6.2.13
-        version: 6.2.18
+        specifier: ^6.3.1
+        version: 6.3.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -2569,6 +2569,9 @@ packages:
 
   jose@6.2.18:
     resolution: {integrity: sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==}
+
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   js-tokens@10.0.0:
     resolution: {integrity: sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q==}
@@ -5234,6 +5237,8 @@ snapshots:
   jiti@2.7.0: {}
 
   jose@6.2.18: {}
+
+  jose@6.3.1: {}
 
   js-tokens@10.0.0: {}
 
