@@ -39,7 +39,7 @@
     "@types/node": "26.6.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.7",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "typescript": "6.0.3",
     "vite": "8.3.6",
     "vitest": "4.1.11"
