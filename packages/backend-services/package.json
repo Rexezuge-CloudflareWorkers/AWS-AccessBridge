@@ -51,7 +51,7 @@
     "@rexezuge/runtime": "catalog:",
     "@rexezuge/shared": "catalog:",
     "hono": "4.13.23",
-    "jose": "^6.2.13"
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
