@@ -14,7 +14,7 @@
     "@rexezuge/errors": "catalog:",
     "@rexezuge/web": "catalog:",
     "i18next": "^27.2.11",
-    "lucide-react": "^1.70.0",
+    "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3"
